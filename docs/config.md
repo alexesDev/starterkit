@@ -52,6 +52,7 @@ on it without a cycle. A check that relates two services stays in
 | `gateauth` | `oidc-issuer`, `oidc-client-id` |
 | `audit` | `audit-retention`, `audit-purge-spec` |
 | `backup` | `backup-dir`, `backup-spec`, `backup-keep` |
+| `jobs` | `job-runs-retention`, `job-runs-purge-spec` |
 | `notifier` | `notifier-from` |
 | `clientip` | `trusted-proxies` |
 | `metrics` | `metrics-addr`, `metrics-interval` |

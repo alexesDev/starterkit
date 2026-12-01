@@ -84,7 +84,8 @@ system accepted and will not do — alert on it.
 | `starterkit_admin_denied_total{operation}` | every refused crossing of the admin boundary |
 | `starterkit_users_banned_total` | `banuser` |
 | `starterkit_admin_changed_total{action}` | `makeadmin` and `removeadmin` |
-| `starterkit_jobs_finished_total{job,outcome}` | `internal/jobs.Register`, around every handler |
+| `starterkit_jobs_finished_total{job,outcome}` | `internal/jobs.Register`, around every handler; a panic counts as `error` |
+| `starterkit_job_runs_unrecorded_total{job}` | `internal/jobs.Register`, a run whose `job_runs` row could not be written |
 | `starterkit_notifications_total{kind}` | `internal/notifier` |
 | `starterkit_cron_failures_total{job}` | `internal/cronjobs`, a tick whose run returned an error or panicked |
 

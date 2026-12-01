@@ -34,6 +34,18 @@ sql:
             go_type:
               import: "starterkit/internal/mcpkey"
               type: "Hash"
+          - column: "*.started_at"
+            go_type: *stamp
+          - column: "*.finished_at"
+            go_type: *stamp
+          - column: "job_runs.outcome"
+            go_type:
+              import: "starterkit/internal/jobs"
+              type: "Outcome"
+          - column: "job_runs.duration_ms"
+            go_type:
+              import: "starterkit/internal/jobs"
+              type: "Duration"
 
   - engine: "sqlite"
     queries: "queries.write.sql"

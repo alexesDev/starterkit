@@ -6,7 +6,7 @@ $starterkit_system_cron $mol_page
 	Row* $mol_row
 		minimal_height 24
 		minimal_width 480
-		sub /
+		sub <= row_content* /
 			<= Job* $starterkit_labeler_name
 				title \Job
 				value <= row_job* \
@@ -16,12 +16,30 @@ $starterkit_system_cron $mol_page
 			<= Next* $starterkit_labeler_moment
 				title \Next run
 				value <= row_next* \
+			<= Last* $starterkit_labeler_moment
+				title \Last run
+				value <= row_last* \
+			<= Outcome* $mol_labeler
+				title \Outcome
+				content /
+					<= Outcome_pill* $airkit_pill
+						tone <= row_tone* \neutral
+						title <= row_outcome* \
+			<= Took* $starterkit_labeler_name
+				title \Took
+				value <= row_took* \
+			<= Error* $starterkit_labeler_name
+				title \Error
+				value <= row_error* \
 	Columns $airkit_columns
 		sticky true
 		titles /
 			<= job_column_title @ \Job
 			<= schedule_column_title @ \Schedule
 			<= next_column_title @ \Next run
+			<= last_column_title @ \Last run
+			<= outcome_column_title @ \Outcome
+			<= took_column_title @ \Took
 	body /
 		<= Columns
 		<= List $mol_list
@@ -29,3 +47,7 @@ $starterkit_system_cron $mol_page
 			Empty <= Empty $mol_view
 				sub /
 					<= empty_text @ \No cron job is scheduled.
+	never_ran @ \Not run yet
+	outcome_succeeded @ \Succeeded
+	outcome_failed @ \Failed
+	outcome_panicked @ \Panicked

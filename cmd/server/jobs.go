@@ -4,15 +4,19 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"time"
 
 	"maragu.dev/goqite"
 	goqitejobs "maragu.dev/goqite/jobs"
 
 	"starterkit/internal/case/deadletterjobs"
 	"starterkit/internal/case/listjobqueue"
+	"starterkit/internal/case/listjobruns"
 	"starterkit/internal/case/notifyuserbanned"
 	"starterkit/internal/case/purgeauditlog"
+	"starterkit/internal/case/purgejobruns"
 	"starterkit/internal/db"
+	"starterkit/internal/dbtime"
 	"starterkit/internal/jobs"
 	"starterkit/internal/metrics"
 	"starterkit/internal/notifier"
@@ -20,6 +24,7 @@ import (
 
 const (
 	jobPurgeAuditLog    = "purge-audit-log"
+	jobPurgeJobRuns     = "purge-job-runs"
 	jobNotifyUserBanned = "notify-user-banned"
 	jobBackupDatabase   = "backup-database"
 )
@@ -75,6 +80,31 @@ func (a *app) ListJobQueue(ctx context.Context, first *int64) (*listjobqueue.Res
 	return listjobqueue.Resolve(ctx, a, input)
 }
 
+func (a *app) RecordJobRun(ctx context.Context, run jobs.Run) error {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+
+	runParams := db.DBInsertJobRunParams{
+		Job:        run.Job,
+		Outcome:    run.Outcome,
+		StartedAt:  dbtime.At(run.StartedAt),
+		FinishedAt: dbtime.At(run.FinishedAt),
+		DurationMs: run.Duration(),
+		Error:      run.Error,
+	}
+
+	err := a.baseWrite.DBInsertJobRun(ctx, runParams)
+	if err != nil {
+		return fmt.Errorf("failed to insert the %s run: %w", run.Job, err)
+	}
+
+	return nil
+}
+
+func (a *app) ListJobRuns(ctx context.Context, first *int64) (*listjobruns.Result, error) {
+	return listjobruns.Resolve(ctx, a, listjobruns.Input{First: first})
+}
+
 func (a *app) EnqueueJob(ctx context.Context, id string, payload any, priority int) error {
 	body, err := json.Marshal(payload)
 	if err != nil {
@@ -110,6 +140,17 @@ func (a *app) registerJobs() {
 	jobs.Register(a, jobPurgeAuditLog, func(ctx context.Context, _ struct{}) error {
 		err := a.WithTransaction(ctx, func(txCtx context.Context, env *app) error {
 			return purgeauditlog.Resolve(txCtx, env)
+		})
+		if err != nil {
+			return err
+		}
+
+		return db.ReclaimFreePages(ctx, a.conns.Write)
+	})
+
+	jobs.Register(a, jobPurgeJobRuns, func(ctx context.Context, _ struct{}) error {
+		err := a.WithTransaction(ctx, func(txCtx context.Context, env *app) error {
+			return purgejobruns.Resolve(txCtx, env)
 		})
 		if err != nil {
 			return err

@@ -4,7 +4,7 @@ namespace $ {
 export type starterkit_system_cron_listQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type starterkit_system_cron_listQuery = { __typename?: 'Query', admin: { __typename?: 'AdminQuery', cronJobs: Array<{ __typename?: 'CronJob', id: string, spec: string, nextRunAt?: { __typename?: 'Timestamp', formatted: string } | null }> } };
+export type starterkit_system_cron_listQuery = { __typename?: 'Query', admin: { __typename?: 'AdminQuery', cronJobs: Array<{ __typename?: 'CronJob', id: string, spec: string, nextRunAt?: { __typename?: 'Timestamp', formatted: string } | null, lastRun?: { __typename?: 'JobRun', outcome: JobRunOutcome, error?: string | null, startedAt: { __typename?: 'Timestamp', formatted: string }, duration: { __typename?: 'Duration', formatted: string } } | null }> } };
 
 
 export function $starterkit_system_cron_list(opts?: { revalidate?: boolean }): starterkit_system_cron_listQuery {
@@ -14,7 +14,17 @@ export function $starterkit_system_cron_list(opts?: { revalidate?: boolean }): s
       id
       spec
       nextRunAt {
-        formatted(layout: "2006-01-02 15:04:05")
+        formatted(layout: "Jan 2 15:04")
+      }
+      lastRun {
+        outcome
+        startedAt {
+          formatted(layout: "Jan 2 15:04")
+        }
+        duration {
+          formatted
+        }
+        error
       }
     }
   }

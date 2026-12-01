@@ -12,6 +12,11 @@ func (a *app) registerCronJobs() error {
 		return err
 	}
 
+	err = a.scheduleJob(jobPurgeJobRuns, a.config.Jobs.RunsPurgeSpec)
+	if err != nil {
+		return err
+	}
+
 	if !a.config.Backup.Enabled() {
 		return nil
 	}

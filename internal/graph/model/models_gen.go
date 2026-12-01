@@ -113,6 +113,11 @@ type JobQueue struct {
 	Nodes      []QueuedJob `json:"nodes"`
 }
 
+type JobRuns struct {
+	TotalCount int64       `json:"totalCount"`
+	Nodes      []db.JobRun `json:"nodes"`
+}
+
 type MCPKeysConnection struct {
 	TotalCount int64                 `json:"totalCount"`
 	Nodes      []db.DBListMCPKeysRow `json:"nodes"`

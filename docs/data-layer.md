@@ -107,7 +107,7 @@ Litestream when continuous replication is worth its upkeep.
 
 The database runs with `auto_vacuum = incremental`, set by a migration that
 rebuilds the file once. Deleting rows only marks pages free; the audit purge
-then runs `pragma incremental_vacuum` (`db.ReclaimFreePages`) after its
+and the job-runs purge then run `pragma incremental_vacuum` (`db.ReclaimFreePages`) after its
 transaction, so the file shrinks after a purge instead of keeping its peak size.
 
 ## Timestamps

@@ -56,3 +56,10 @@ update mcp_keys
    set last_used_at = sqlc.arg(used_at)
  where mcp_keys.id = sqlc.arg(id)
    and (mcp_keys.last_used_at is null or mcp_keys.last_used_at < sqlc.arg(stale_before));
+
+-- name: DBInsertJobRun :exec
+insert into job_runs (job, outcome, started_at, finished_at, duration_ms, error)
+values (?, ?, ?, ?, ?, ?);
+
+-- name: DBDeleteJobRunsBefore :exec
+delete from job_runs where finished_at < ?;

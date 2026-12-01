@@ -248,6 +248,14 @@ func stripDefinition(definition *ast.Definition, hiddenFields map[string]bool) *
 		stripped.Fields = append(stripped.Fields, &fieldCopy)
 	}
 
+	stripped.EnumValues = nil
+
+	for _, value := range definition.EnumValues {
+		valueCopy := *value
+		valueCopy.Directives = nil
+		stripped.EnumValues = append(stripped.EnumValues, &valueCopy)
+	}
+
 	return &stripped
 }
 

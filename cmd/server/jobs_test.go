@@ -12,7 +12,10 @@ import (
 
 	"starterkit/internal/appconfig"
 	"starterkit/internal/audit"
+	"starterkit/internal/case/purgejobruns"
+	"starterkit/internal/db"
 	"starterkit/internal/graph/model"
+	"starterkit/internal/jobs"
 	"starterkit/internal/logger"
 	"starterkit/internal/page"
 )
@@ -165,4 +168,82 @@ func TestTheQueueListShowsAWaitingAndAReceivedJobByName(t *testing.T) {
 
 	require.Equal(t, model.QueuedJobStateReceived, states[jobPurgeAuditLog])
 	require.Equal(t, model.QueuedJobStateWaiting, states[jobBackupDatabase])
+}
+
+func recordRun(t *testing.T, a *app, job string, finished time.Time) {
+	t.Helper()
+
+	run := jobs.Run{
+		Job:        job,
+		Outcome:    jobs.OutcomeSucceeded,
+		StartedAt:  finished.Add(-time.Second),
+		FinishedAt: finished,
+	}
+
+	require.NoError(t, a.RecordJobRun(t.Context(), run))
+}
+
+func TestAJobTheRunnerRanLeavesItsRunBehindAfterTheQueueDeletesIt(t *testing.T) {
+	a := newTestApp(t)
+
+	jobs.Register(a, jobPurgeAuditLog, func(context.Context, struct{}) error {
+		return errors.New("disk full")
+	})
+
+	enqueueNamed(t, a, jobPurgeAuditLog)
+
+	stop := a.startJobRunner()
+
+	require.Eventually(t, func() bool {
+		count, err := a.Queries.DBCountJobRuns(t.Context())
+		return err == nil && count > 0
+	}, 2*time.Second, 10*time.Millisecond)
+
+	stop()
+
+	last, err := a.Queries.DBGetLastJobRun(t.Context(), jobPurgeAuditLog)
+	require.NoError(t, err)
+	require.Equal(t, jobs.OutcomeFailed, last.Outcome)
+	require.Equal(t, "failed to run purge-audit-log: disk full", *last.Error)
+}
+
+func TestTheLastRunOfAJobIsItsNewestRow(t *testing.T) {
+	a := newTestApp(t)
+	now := time.Date(2026, time.December, 1, 4, 0, 0, 0, time.UTC)
+
+	recordRun(t, a, jobBackupDatabase, now.Add(-2*time.Hour))
+	recordRun(t, a, jobBackupDatabase, now.Add(-time.Hour))
+	recordRun(t, a, jobPurgeAuditLog, now)
+
+	last, err := a.Queries.DBGetLastJobRun(t.Context(), jobBackupDatabase)
+	require.NoError(t, err)
+	require.True(t, now.Add(-time.Hour).Equal(last.FinishedAt.Time))
+
+	_, err = a.Queries.DBGetLastJobRun(t.Context(), "a-job-that-never-ran")
+	require.True(t, db.IsNotFound(err))
+}
+
+func TestPurgingJobRunsKeepsOnlyTheRetention(t *testing.T) {
+	a := newTestApp(t)
+	a.config = &appconfig.Config{Jobs: jobs.Config{RunsRetention: 24 * time.Hour}}
+	now := a.Now()
+
+	recordRun(t, a, jobBackupDatabase, now.Add(-25*time.Hour))
+	recordRun(t, a, jobBackupDatabase, now.Add(-23*time.Hour))
+	recordRun(t, a, jobPurgeAuditLog, now)
+
+	err := a.WithTransaction(t.Context(), func(txCtx context.Context, env *app) error {
+		return purgejobruns.Resolve(txCtx, env)
+	})
+	require.NoError(t, err)
+
+	a.config = &appconfig.Config{Page: page.DefaultLimits()}
+
+	listed, err := a.ListJobRuns(t.Context(), nil)
+	require.NoError(t, err)
+	require.Equal(t, int64(2), listed.TotalCount)
+
+	for _, run := range listed.Nodes {
+		require.True(t, run.FinishedAt.After(now.Add(-24*time.Hour)), "a run older than the retention survived")
+	}
 }

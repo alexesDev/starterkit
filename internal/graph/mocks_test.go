@@ -13,6 +13,7 @@ import (
 	"starterkit/internal/case/listadmins"
 	"starterkit/internal/case/listauditlog"
 	"starterkit/internal/case/listjobqueue"
+	"starterkit/internal/case/listjobruns"
 	"starterkit/internal/case/listmcpkeys"
 	"starterkit/internal/case/listusers"
 	"starterkit/internal/case/makeadmin"
@@ -73,6 +74,9 @@ var _ graph.Env = &EnvMock{}
 //			DBGetAdminUserByIDFunc: func(ctx context.Context, id int64) (db.DBGetAdminUserByIDRow, error) {
 //				panic("mock out the DBGetAdminUserByID method")
 //			},
+//			DBGetLastJobRunFunc: func(ctx context.Context, job string) (db.JobRun, error) {
+//				panic("mock out the DBGetLastJobRun method")
+//			},
 //			DBGetMCPKeyByIDFunc: func(ctx context.Context, id int64) (db.DBGetMCPKeyByIDRow, error) {
 //				panic("mock out the DBGetMCPKeyByID method")
 //			},
@@ -87,6 +91,9 @@ var _ graph.Env = &EnvMock{}
 //			},
 //			ListJobQueueFunc: func(ctx context.Context, first *int64) (*listjobqueue.Result, error) {
 //				panic("mock out the ListJobQueue method")
+//			},
+//			ListJobRunsFunc: func(ctx context.Context, first *int64) (*listjobruns.Result, error) {
+//				panic("mock out the ListJobRuns method")
 //			},
 //			ListMCPKeysFunc: func(ctx context.Context, input listmcpkeys.Input) (*listmcpkeys.Result, error) {
 //				panic("mock out the ListMCPKeys method")
@@ -167,6 +174,9 @@ type EnvMock struct {
 	// DBGetAdminUserByIDFunc mocks the DBGetAdminUserByID method.
 	DBGetAdminUserByIDFunc func(ctx context.Context, id int64) (db.DBGetAdminUserByIDRow, error)
 
+	// DBGetLastJobRunFunc mocks the DBGetLastJobRun method.
+	DBGetLastJobRunFunc func(ctx context.Context, job string) (db.JobRun, error)
+
 	// DBGetMCPKeyByIDFunc mocks the DBGetMCPKeyByID method.
 	DBGetMCPKeyByIDFunc func(ctx context.Context, id int64) (db.DBGetMCPKeyByIDRow, error)
 
@@ -181,6 +191,9 @@ type EnvMock struct {
 
 	// ListJobQueueFunc mocks the ListJobQueue method.
 	ListJobQueueFunc func(ctx context.Context, first *int64) (*listjobqueue.Result, error)
+
+	// ListJobRunsFunc mocks the ListJobRuns method.
+	ListJobRunsFunc func(ctx context.Context, first *int64) (*listjobruns.Result, error)
 
 	// ListMCPKeysFunc mocks the ListMCPKeys method.
 	ListMCPKeysFunc func(ctx context.Context, input listmcpkeys.Input) (*listmcpkeys.Result, error)
@@ -282,6 +295,13 @@ type EnvMock struct {
 			// ID is the id argument value.
 			ID int64
 		}
+		// DBGetLastJobRun holds details about calls to the DBGetLastJobRun method.
+		DBGetLastJobRun []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// Job is the job argument value.
+			Job string
+		}
 		// DBGetMCPKeyByID holds details about calls to the DBGetMCPKeyByID method.
 		DBGetMCPKeyByID []struct {
 			// Ctx is the ctx argument value.
@@ -312,6 +332,13 @@ type EnvMock struct {
 		}
 		// ListJobQueue holds details about calls to the ListJobQueue method.
 		ListJobQueue []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// First is the first argument value.
+			First *int64
+		}
+		// ListJobRuns holds details about calls to the ListJobRuns method.
+		ListJobRuns []struct {
 			// Ctx is the ctx argument value.
 			Ctx context.Context
 			// First is the first argument value.
@@ -400,11 +427,13 @@ type EnvMock struct {
 	lockDBCountMCPKeys             sync.RWMutex
 	lockDBCountUsers               sync.RWMutex
 	lockDBGetAdminUserByID         sync.RWMutex
+	lockDBGetLastJobRun            sync.RWMutex
 	lockDBGetMCPKeyByID            sync.RWMutex
 	lockDeleteMCPKey               sync.RWMutex
 	lockListAdmins                 sync.RWMutex
 	lockListAuditLog               sync.RWMutex
 	lockListJobQueue               sync.RWMutex
+	lockListJobRuns                sync.RWMutex
 	lockListMCPKeys                sync.RWMutex
 	lockListUsers                  sync.RWMutex
 	lockLogger                     sync.RWMutex
@@ -805,6 +834,42 @@ func (mock *EnvMock) DBGetAdminUserByIDCalls() []struct {
 	return calls
 }
 
+// DBGetLastJobRun calls DBGetLastJobRunFunc.
+func (mock *EnvMock) DBGetLastJobRun(ctx context.Context, job string) (db.JobRun, error) {
+	if mock.DBGetLastJobRunFunc == nil {
+		panic("EnvMock.DBGetLastJobRunFunc: method is nil but Env.DBGetLastJobRun was just called")
+	}
+	callInfo := struct {
+		Ctx context.Context
+		Job string
+	}{
+		Ctx: ctx,
+		Job: job,
+	}
+	mock.lockDBGetLastJobRun.Lock()
+	mock.calls.DBGetLastJobRun = append(mock.calls.DBGetLastJobRun, callInfo)
+	mock.lockDBGetLastJobRun.Unlock()
+	return mock.DBGetLastJobRunFunc(ctx, job)
+}
+
+// DBGetLastJobRunCalls gets all the calls that were made to DBGetLastJobRun.
+// Check the length with:
+//
+//	len(mockedEnv.DBGetLastJobRunCalls())
+func (mock *EnvMock) DBGetLastJobRunCalls() []struct {
+	Ctx context.Context
+	Job string
+} {
+	var calls []struct {
+		Ctx context.Context
+		Job string
+	}
+	mock.lockDBGetLastJobRun.RLock()
+	calls = mock.calls.DBGetLastJobRun
+	mock.lockDBGetLastJobRun.RUnlock()
+	return calls
+}
+
 // DBGetMCPKeyByID calls DBGetMCPKeyByIDFunc.
 func (mock *EnvMock) DBGetMCPKeyByID(ctx context.Context, id int64) (db.DBGetMCPKeyByIDRow, error) {
 	if mock.DBGetMCPKeyByIDFunc == nil {
@@ -982,6 +1047,42 @@ func (mock *EnvMock) ListJobQueueCalls() []struct {
 	mock.lockListJobQueue.RLock()
 	calls = mock.calls.ListJobQueue
 	mock.lockListJobQueue.RUnlock()
+	return calls
+}
+
+// ListJobRuns calls ListJobRunsFunc.
+func (mock *EnvMock) ListJobRuns(ctx context.Context, first *int64) (*listjobruns.Result, error) {
+	if mock.ListJobRunsFunc == nil {
+		panic("EnvMock.ListJobRunsFunc: method is nil but Env.ListJobRuns was just called")
+	}
+	callInfo := struct {
+		Ctx   context.Context
+		First *int64
+	}{
+		Ctx:   ctx,
+		First: first,
+	}
+	mock.lockListJobRuns.Lock()
+	mock.calls.ListJobRuns = append(mock.calls.ListJobRuns, callInfo)
+	mock.lockListJobRuns.Unlock()
+	return mock.ListJobRunsFunc(ctx, first)
+}
+
+// ListJobRunsCalls gets all the calls that were made to ListJobRuns.
+// Check the length with:
+//
+//	len(mockedEnv.ListJobRunsCalls())
+func (mock *EnvMock) ListJobRunsCalls() []struct {
+	Ctx   context.Context
+	First *int64
+} {
+	var calls []struct {
+		Ctx   context.Context
+		First *int64
+	}
+	mock.lockListJobRuns.RLock()
+	calls = mock.calls.ListJobRuns
+	mock.lockListJobRuns.RUnlock()
 	return calls
 }
 

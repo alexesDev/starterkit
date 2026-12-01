@@ -80,6 +80,7 @@ export type AdminQuery = {
   build: Build;
   cronJobs: Array<CronJob>;
   jobQueue: JobQueue;
+  jobRuns: JobRuns;
   mcpKey?: Maybe<MCPKey>;
   mcpKeys: MCPKeysConnection;
   user?: Maybe<AdminUser>;
@@ -100,6 +101,11 @@ export type AdminQueryauditLogArgs = {
 
 
 export type AdminQueryjobQueueArgs = {
+  first?: InputMaybe<Scalars['Int64']['input']>;
+};
+
+
+export type AdminQueryjobRunsArgs = {
   first?: InputMaybe<Scalars['Int64']['input']>;
 };
 
@@ -195,6 +201,7 @@ export type CreateMCPKeyPayload = {
 export type CronJob = {
   __typename?: 'CronJob';
   id: Scalars['String']['output'];
+  lastRun?: Maybe<JobRun>;
   nextRunAt?: Maybe<Timestamp>;
   spec: Scalars['String']['output'];
 };
@@ -208,6 +215,12 @@ export type DeleteMCPKeyOrErrorPayload = DeleteMCPKeyPayload | ErrorPayload;
 export type DeleteMCPKeyPayload = {
   __typename?: 'DeleteMCPKeyPayload';
   mcpKeyId: Scalars['Int64']['output'];
+};
+
+export type Duration = {
+  __typename?: 'Duration';
+  formatted: Scalars['String']['output'];
+  milliseconds: Scalars['Int64']['output'];
 };
 
 export type ErrorPayload = {
@@ -225,6 +238,29 @@ export type FieldMessage = {
 export type JobQueue = {
   __typename?: 'JobQueue';
   nodes: Array<QueuedJob>;
+  totalCount: Scalars['Int64']['output'];
+};
+
+export type JobRun = {
+  __typename?: 'JobRun';
+  duration: Duration;
+  error?: Maybe<Scalars['String']['output']>;
+  finishedAt: Timestamp;
+  id: Scalars['Int64']['output'];
+  job: Scalars['String']['output'];
+  outcome: JobRunOutcome;
+  startedAt: Timestamp;
+};
+
+export enum JobRunOutcome {
+  FAILED = 'FAILED',
+  PANICKED = 'PANICKED',
+  SUCCEEDED = 'SUCCEEDED'
+}
+
+export type JobRuns = {
+  __typename?: 'JobRuns';
+  nodes: Array<JobRun>;
   totalCount: Scalars['Int64']['output'];
 };
 

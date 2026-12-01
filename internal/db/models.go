@@ -6,6 +6,7 @@ package db
 
 import (
 	"starterkit/internal/dbtime"
+	"starterkit/internal/jobs"
 	"starterkit/internal/mcpkey"
 )
 
@@ -33,6 +34,16 @@ type Goqite struct {
 	Timeout  string `json:"timeout"`
 	Received int64  `json:"received"`
 	Priority int64  `json:"priority"`
+}
+
+type JobRun struct {
+	ID         int64         `json:"id"`
+	Job        string        `json:"job"`
+	Outcome    jobs.Outcome  `json:"outcome"`
+	StartedAt  dbtime.Stamp  `json:"started_at"`
+	FinishedAt dbtime.Stamp  `json:"finished_at"`
+	DurationMs jobs.Duration `json:"duration_ms"`
+	Error      *string       `json:"error"`
 }
 
 type MCPKey struct {

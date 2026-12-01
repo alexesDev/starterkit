@@ -53,6 +53,17 @@ CREATE TABLE mcp_keys (
   revoked_at integer,
   created_at integer not null
 ) strict;
+CREATE TABLE job_runs (
+  id integer primary key autoincrement,
+  job text not null,
+  outcome text not null check (outcome in ('succeeded', 'failed', 'panicked')),
+  started_at integer not null,
+  finished_at integer not null,
+  duration_ms integer not null,
+  error text
+) strict;
+CREATE INDEX job_runs_by_job on job_runs (job, id);
+CREATE INDEX job_runs_by_finished_at on job_runs (finished_at);
 -- Dbmate schema migrations
 INSERT INTO "schema_migrations" (version) VALUES
   ('20260810090000'),
@@ -61,4 +72,5 @@ INSERT INTO "schema_migrations" (version) VALUES
   ('20260810090300'),
   ('20260810090400'),
   ('20261118090000'),
-  ('20261119090000');
+  ('20261119090000'),
+  ('20261201090000');

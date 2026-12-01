@@ -61,6 +61,17 @@ func (q *Queries) DBCountJobMessages(ctx context.Context) (int64, error) {
 	return count, err
 }
 
+const dBCountJobRuns = `-- name: DBCountJobRuns :one
+select count(*) from job_runs
+`
+
+func (q *Queries) DBCountJobRuns(ctx context.Context) (int64, error) {
+	row := q.db.QueryRowContext(ctx, dBCountJobRuns)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const dBCountMCPKeys = `-- name: DBCountMCPKeys :one
 select count(*) from mcp_keys
 `
@@ -184,6 +195,25 @@ func (q *Queries) DBGetIdentityByOIDC(ctx context.Context, arg DBGetIdentityByOI
 		&i.LastSigninAt,
 		&i.IsAdmin,
 		&i.BanReason,
+	)
+	return i, err
+}
+
+const dBGetLastJobRun = `-- name: DBGetLastJobRun :one
+select id, job, outcome, started_at, finished_at, duration_ms, error from job_runs where job = ? order by id desc limit 1
+`
+
+func (q *Queries) DBGetLastJobRun(ctx context.Context, job string) (JobRun, error) {
+	row := q.db.QueryRowContext(ctx, dBGetLastJobRun, job)
+	var i JobRun
+	err := row.Scan(
+		&i.ID,
+		&i.Job,
+		&i.Outcome,
+		&i.StartedAt,
+		&i.FinishedAt,
+		&i.DurationMs,
+		&i.Error,
 	)
 	return i, err
 }
@@ -424,6 +454,41 @@ func (q *Queries) DBListJobMessages(ctx context.Context, limit int64) ([]DBListJ
 			&i.Updated,
 			&i.Timeout,
 			&i.Received,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const dBListJobRuns = `-- name: DBListJobRuns :many
+select id, job, outcome, started_at, finished_at, duration_ms, error from job_runs order by id desc limit ?
+`
+
+func (q *Queries) DBListJobRuns(ctx context.Context, limit int64) ([]JobRun, error) {
+	rows, err := q.db.QueryContext(ctx, dBListJobRuns, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []JobRun
+	for rows.Next() {
+		var i JobRun
+		if err := rows.Scan(
+			&i.ID,
+			&i.Job,
+			&i.Outcome,
+			&i.StartedAt,
+			&i.FinishedAt,
+			&i.DurationMs,
+			&i.Error,
 		); err != nil {
 			return nil, err
 		}

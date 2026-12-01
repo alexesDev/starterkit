@@ -486,6 +486,19 @@ paragraph about note references cost a knowledge base about 1.3k tokens per
 call. A wrong value is caught by the error, and the error says what to pass
 instead.
 
+## An MCP tool refuses a parameter it does not know
+
+An MCP tool refuses a parameter it does not know: the error names it, the
+nearest valid name by spelling, and lists the tool's parameters with their
+descriptions. Every MCP tool error says what to do next. Silence is the failure:
+a handler that reads each argument by name with a default turns a misspelt one
+into the default. `tg_send` given `topic_id` for `thread_id` posted a job
+vacancy into a group's General instead of its HR topic.
+
+The check is one piece, in front of every tool, never one `if` per tool: a tool
+added tomorrow has it the day it is registered. How it looks here is in
+[mcp.md](mcp.md#a-tool-refuses-an-argument-it-does-not-know).
+
 ## The transaction boundary is the command method on `app`
 
 A transaction begins and ends in the command method on `app` — never in a

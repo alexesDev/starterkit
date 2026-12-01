@@ -35,8 +35,8 @@ const (
 )
 
 var (
-	ErrTypesAndQuery     = errors.New("pass types or query, not both")
-	ErrContextOutOfRange = fmt.Errorf("before and after must be between 0 and %d", maxContext)
+	ErrTypesAndQuery     = errors.New("pass types to read definitions or query to search the schema, not both")
+	ErrContextOutOfRange = fmt.Errorf("before and after must be between 0 and %d: pass a number in range, or leave them out for %d lines", maxContext, defaultContext)
 )
 
 type Env interface {
@@ -135,6 +135,8 @@ func lookup() *mcp.ToolAnnotations {
 func newServer(env Env, config Config, guide manual) *mcp.Server {
 	implementation := &mcp.Implementation{Name: "starterkit", Version: string(config.Version)}
 	server := mcp.NewServer(implementation, &mcp.ServerOptions{Instructions: serverInstructions})
+	schemas := toolSchemas{}
+	server.AddReceivingMiddleware(refuseWrongArguments(schemas))
 
 	instructionsTool := &mcp.Tool{
 		Name: ToolInstructions,
@@ -166,7 +168,7 @@ func newServer(env Env, config Config, guide manual) *mcp.Server {
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: new(true), OpenWorldHint: new(false)},
 	}
 
-	mcp.AddTool(server, instructionsTool, func(ctx context.Context, _ *mcp.CallToolRequest, input InstructionsInput) (*mcp.CallToolResult, any, error) {
+	addTool(server, schemas, instructionsTool, func(ctx context.Context, _ *mcp.CallToolRequest, input InstructionsInput) (*mcp.CallToolResult, any, error) {
 		env.RecordMCPToolCall(ctx, ToolCall{Tool: ToolInstructions, Query: input.Query})
 
 		body, err := answerInstructions(guide, input)
@@ -177,7 +179,7 @@ func newServer(env Env, config Config, guide manual) *mcp.Server {
 		return text(body, false), nil, nil
 	})
 
-	mcp.AddTool(server, introspectionTool, func(ctx context.Context, _ *mcp.CallToolRequest, input IntrospectionInput) (*mcp.CallToolResult, any, error) {
+	addTool(server, schemas, introspectionTool, func(ctx context.Context, _ *mcp.CallToolRequest, input IntrospectionInput) (*mcp.CallToolResult, any, error) {
 		env.RecordMCPToolCall(ctx, ToolCall{Tool: ToolIntrospection, Query: input.Query})
 
 		body, err := answerIntrospection(env.GraphQLSurface(ctx), input)
@@ -189,10 +191,10 @@ func newServer(env Env, config Config, guide manual) *mcp.Server {
 	})
 
 	queries := requestRunner{env: env, tool: ToolQuery, accepts: ast.Query, responseChars: config.ResponseChars}
-	mcp.AddTool(server, queryTool, queries.handle)
+	addTool(server, schemas, queryTool, queries.handle)
 
 	mutations := requestRunner{env: env, tool: ToolMutation, accepts: ast.Mutation, responseChars: config.ResponseChars}
-	mcp.AddTool(server, mutationTool, mutations.handle)
+	addTool(server, schemas, mutationTool, mutations.handle)
 
 	return server
 }

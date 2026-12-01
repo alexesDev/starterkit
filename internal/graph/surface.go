@@ -23,7 +23,7 @@ const (
 
 var (
 	ErrUnknownType  = errors.New("unknown type")
-	ErrTooManyTypes = fmt.Errorf("at most %d types per call", maxTypesPerCall)
+	ErrTooManyTypes = fmt.Errorf("at most %d types per call: split the list over several calls", maxTypesPerCall)
 )
 
 type surface struct {

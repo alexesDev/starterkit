@@ -19,7 +19,7 @@ const (
 )
 
 var (
-	ErrEmptyQuery = errors.New("the query is empty")
+	ErrEmptyQuery = errors.New("the query is empty: pass the words to search for")
 	ErrUnknownOp  = errors.New(`query_op must be "or", "and" or "exact"`)
 )
 

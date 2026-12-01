@@ -14,6 +14,8 @@ directive @goModel(
   forceGenerate: Boolean
 ) on OBJECT | INPUT_OBJECT | SCALAR | ENUM | INTERFACE | UNION
 
+directive @goEnum(value: String) on ENUM_VALUE
+
 type Timestamp @goModel(model: "starterkit/internal/dbtime.Stamp") {
   unix: Int64!
   formatted(layout: String! = "2006-01-02T15:04:05Z07:00"): String!
@@ -61,12 +63,14 @@ type AdminQuery @goModel(model: "starterkit/internal/model.AdminQuery") {
   build: Build!
   cronJobs: [CronJob!]!
   jobQueue(first: Int64): JobQueue!
+  jobRuns(first: Int64): JobRuns!
 }
 
 type CronJob @goModel(model: "starterkit/internal/cronjobs.Scheduled") {
   id: String!
   spec: String!
   nextRunAt: Timestamp
+  lastRun: JobRun @goField(forceResolver: true)
 }
 
 type JobQueue {
@@ -90,6 +94,32 @@ enum QueuedJobState {
   RETRY_DUE
   EXHAUSTED
   SET_ASIDE
+}
+
+type JobRuns {
+  totalCount: Int64!
+  nodes: [JobRun!]!
+}
+
+type JobRun @goModel(model: "starterkit/internal/db.JobRun") {
+  id: Int64!
+  job: String!
+  outcome: JobRunOutcome!
+  startedAt: Timestamp!
+  finishedAt: Timestamp!
+  duration: Duration! @goField(name: "DurationMs")
+  error: String
+}
+
+enum JobRunOutcome @goModel(model: "starterkit/internal/jobs.Outcome") {
+  SUCCEEDED @goEnum(value: "starterkit/internal/jobs.OutcomeSucceeded")
+  FAILED @goEnum(value: "starterkit/internal/jobs.OutcomeFailed")
+  PANICKED @goEnum(value: "starterkit/internal/jobs.OutcomePanicked")
+}
+
+type Duration @goModel(model: "starterkit/internal/jobs.Duration") {
+  milliseconds: Int64!
+  formatted: String!
 }
 
 type Build @goModel(model: "starterkit/internal/buildinfo.Info") {

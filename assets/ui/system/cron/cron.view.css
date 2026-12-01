@@ -1,3 +1,24 @@
+[mol_book2] > [starterkit_system_cron] {
+	flex: 1 1 auto;
+}
+
 [starterkit_system_cron] {
-	--airkit_columns: minmax(10rem, 1fr) minmax(8rem, 1fr) 11.5rem;
+	--airkit_columns: minmax(9rem, 1fr) 5.5rem 6.5rem 6.5rem 6.5rem 4rem;
+}
+
+[starterkit_system_cron] [starterkit_labeler_moment] [mol_labeler_content] {
+	white-space: nowrap;
+}
+
+[starterkit_system_cron] [airkit_columns] ~ [mol_list] [starterkit_system_cron_row] {
+	row-gap: .25rem;
+}
+
+[starterkit_system_cron_error] {
+	grid-column: 1 / -1;
+}
+
+[starterkit_system_cron_error] [mol_labeler_content] {
+	color: var(--airkit_bad);
+	font-size: .875rem;
 }

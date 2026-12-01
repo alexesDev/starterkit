@@ -77,6 +77,10 @@ func (a *app) AuditRetention() time.Duration {
 	return a.config.Audit.Retention
 }
 
+func (a *app) JobRunsRetention() time.Duration {
+	return a.config.Jobs.RunsRetention
+}
+
 func (a *app) PageLimits() page.Limits {
 	return a.config.Page
 }

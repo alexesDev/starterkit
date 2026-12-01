@@ -124,6 +124,11 @@ func (r *adminQueryResolver) JobQueue(ctx context.Context, obj *model1.AdminQuer
 	return r.Env.ListJobQueue(ctx, first)
 }
 
+// JobRuns is the resolver for the jobRuns field.
+func (r *adminQueryResolver) JobRuns(ctx context.Context, obj *model1.AdminQuery, first *int64) (*model.JobRuns, error) {
+	return r.Env.ListJobRuns(ctx, first)
+}
+
 // IsAdmin is the resolver for the isAdmin field.
 func (r *adminUserResolver) IsAdmin(ctx context.Context, obj *db.DBListUsersRow) (bool, error) {
 	return obj.IsAdmin != 0, nil
@@ -147,6 +152,20 @@ func (r *auditLogConnectionResolver) TotalCount(ctx context.Context, obj *model.
 	}
 
 	return count, nil
+}
+
+// LastRun is the resolver for the lastRun field.
+func (r *cronJobResolver) LastRun(ctx context.Context, obj *cronjobs.Scheduled) (*db.JobRun, error) {
+	run, err := r.Env.DBGetLastJobRun(ctx, obj.ID)
+	if db.IsNotFound(err) {
+		return nil, nil
+	}
+
+	if err != nil {
+		return nil, fmt.Errorf("failed to get the last run of %s: %w", obj.ID, err)
+	}
+
+	return &run, nil
 }
 
 // TotalCount is the resolver for the totalCount field.
@@ -240,6 +259,9 @@ func (r *Resolver) AuditLogConnection() generated.AuditLogConnectionResolver {
 	return &auditLogConnectionResolver{r}
 }
 
+// CronJob returns generated.CronJobResolver implementation.
+func (r *Resolver) CronJob() generated.CronJobResolver { return &cronJobResolver{r} }
+
 // MCPKeysConnection returns generated.MCPKeysConnectionResolver implementation.
 func (r *Resolver) MCPKeysConnection() generated.MCPKeysConnectionResolver {
 	return &mCPKeysConnectionResolver{r}
@@ -265,6 +287,7 @@ type (
 	adminUserResolver          struct{ *Resolver }
 	adminsConnectionResolver   struct{ *Resolver }
 	auditLogConnectionResolver struct{ *Resolver }
+	cronJobResolver            struct{ *Resolver }
 	mCPKeysConnectionResolver  struct{ *Resolver }
 	mutationResolver           struct{ *Resolver }
 	queryResolver              struct{ *Resolver }

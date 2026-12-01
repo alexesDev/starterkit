@@ -1,3 +1,46 @@
+[mol_book2] > [starterkit_system_queue] {
+	flex: 1 1 auto;
+}
+
 [starterkit_system_queue] {
-	--airkit_columns: minmax(9rem, 1fr) minmax(11rem, 1fr) 5rem 11rem 11rem;
+	--airkit_columns: minmax(10rem, 1fr) minmax(9rem, 1fr) 4.5rem 7.5rem 7.5rem;
+}
+
+[starterkit_system_queue] [starterkit_labeler_moment] [mol_labeler_content] {
+	white-space: nowrap;
+}
+
+[starterkit_system_queue_total] {
+	padding: var(--mol_gap_text);
+	color: var(--airkit_shade);
+}
+
+[starterkit_system_queue_runs] {
+	margin-top: 2rem;
+	padding: 0 .75rem;
+}
+
+[starterkit_system_queue_runs_feed] [airkit_feed_item] {
+	grid-template-columns: 7.5rem minmax(0, 1fr);
+}
+
+[starterkit_system_queue_runs_feed] [airkit_feed_line] {
+	flex-wrap: nowrap;
+	align-items: flex-start;
+}
+
+[starterkit_system_queue_runs_feed] [airkit_feed_state] {
+	flex: none;
+	align-self: flex-start;
+}
+
+[starterkit_system_queue_runs_feed] [airkit_feed_what] {
+	flex: 1 1 0;
+	min-width: 0;
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+
+[starterkit_system_queue_runs_empty] {
+	color: var(--airkit_shade);
 }

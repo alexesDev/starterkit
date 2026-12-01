@@ -1,5 +1,6 @@
 namespace $.$$ {
 	type Job = ReturnType<typeof $starterkit_system_queue_list>['admin']['jobQueue']['nodes'][number]
+	type Run = ReturnType<typeof $starterkit_system_queue_runs>['admin']['jobRuns']['nodes'][number]
 
 	export class $starterkit_system_queue extends $.$starterkit_system_queue {
 		@$mol_mem
@@ -56,12 +57,52 @@ namespace $.$$ {
 			return job.attempts > 0 ? job.updatedAt.formatted : ''
 		}
 
-		override foot() {
-			return this.queue().totalCount > this.jobs().length ? [this.Total()] : []
+		override body() {
+			const queue = this.queue().totalCount > this.jobs().length
+				? [this.Columns(), this.List(), this.Total()]
+				: [this.Columns(), this.List()]
+
+			return [...queue, this.Runs()]
 		}
 
 		override total_text() {
 			return `Newest ${this.jobs().length} of ${this.queue().totalCount}`
+		}
+
+		@$mol_mem
+		run_history() {
+			return $starterkit_system_queue_runs().admin.jobRuns
+		}
+
+		override runs(): readonly $airkit_feed_entry[] {
+			return this.run_history().nodes.map(run => ({
+				time: run.startedAt.formatted,
+				who: this.outcome_title(run.outcome),
+				what: [run.job, run.duration.formatted, run.error].filter(Boolean).join(' · '),
+				tone: run.outcome === JobRunOutcome.SUCCEEDED ? 'ok' as const : 'bad' as const,
+			}))
+		}
+
+		override runs_content() {
+			return this.runs().length ? [this.Runs_feed()] : [this.Runs_empty()]
+		}
+
+		override runs_note() {
+			const history = this.run_history()
+			return history.totalCount > history.nodes.length
+				? `newest ${history.nodes.length} of ${history.totalCount}`
+				: 'newest first'
+		}
+
+		outcome_title(outcome: Run['outcome']): string {
+			switch (outcome) {
+				case JobRunOutcome.SUCCEEDED:
+					return this.outcome_succeeded()
+				case JobRunOutcome.FAILED:
+					return this.outcome_failed()
+				case JobRunOutcome.PANICKED:
+					return this.outcome_panicked()
+			}
 		}
 	}
 }

@@ -19,10 +19,10 @@ export function $starterkit_system_queue_list(opts?: { revalidate?: boolean }): 
         attempts
         maxAttempts
         enqueuedAt {
-          formatted(layout: "2006-01-02 15:04:05")
+          formatted(layout: "Jan 2 15:04:05")
         }
         updatedAt {
-          formatted(layout: "2006-01-02 15:04:05")
+          formatted(layout: "Jan 2 15:04:05")
         }
       }
     }

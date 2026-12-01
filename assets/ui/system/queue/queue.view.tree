@@ -36,13 +36,22 @@ $starterkit_system_queue $mol_page
 			rows <= rows /
 			Empty <= Empty $mol_view
 				sub /
-					<= empty_text @ \The queue is empty. A job leaves it once it succeeds.
-	foot /
+					<= empty_text @ \The queue is empty. A job leaves it once it succeeds; its run stays under Recent runs.
 		<= Total $mol_view
-			style *
-				padding \var(--mol_gap_text)
 			sub /
 				<= total_text \
+		<= Runs $airkit_section
+			title @ \Recent runs
+			note <= runs_note \
+			content <= runs_content /
+				<= Runs_feed $airkit_feed
+					entries <= runs /$airkit_feed_entry
+				<= Runs_empty $mol_view
+					sub /
+						<= runs_empty_text @ \No job has run since the history was last purged.
+	outcome_succeeded @ \Succeeded
+	outcome_failed @ \Failed
+	outcome_panicked @ \Panicked
 	state_waiting @ \Waiting
 	state_received @ \Running or awaiting retry
 	state_retry_due @ \Retry due

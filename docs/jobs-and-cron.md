@@ -70,6 +70,25 @@ Retries, timeouts and the at-least-once guarantee come from goqite:
 `MaxReceive: 3`, `Timeout: 5 * time.Minute`, with the timeout extended while a
 handler runs. **A handler must be safe to run twice.**
 
+### Every run leaves a row
+
+`Register` also writes one row to `job_runs` for every run, whatever ended it:
+the job's name, `succeeded`, `failed` or `panicked`, when it started and
+finished, how long it took in milliseconds, and the error text cut to 1000
+bytes. A payload that does not decode is a failed run. A panic is recorded and
+then panics again, so goqite still sees it and logs it.
+
+The row is written after the handler returns, outside its transaction, on a
+context the job's cancellation does not reach. A run whose row cannot be
+written still ends the way it would have: the write's failure is logged and
+counted in `starterkit_job_runs_unrecorded_total{job}`, and the job's own
+result is untouched.
+
+This is what the queue cannot keep. goqite deletes a message when its handler
+succeeds and keeps no error text when it fails, so `job_runs` is the only place
+a finished run is still visible. The rows are bounded by `purge-job-runs`
+(below).
+
 A job that fails all three receives stays in the table and never runs again;
 `starterkit_jobs_dead{reason="exhausted"}` counts it
 ([metrics-and-shutdown.md](metrics-and-shutdown.md)). goqite reports a failed
@@ -132,6 +151,7 @@ is the pattern worth copying.
 | Job | What it is |
 |---|---|
 | `purge-audit-log` | Cron enqueues it on `STARTERKIT_AUDIT_PURGE_SPEC` (default 04:00); the job deletes `audit_log` rows older than `STARTERKIT_AUDIT_RETENTION` (default 30 days), then returns the freed pages to the file. Setting the retention to `0` disables the purge. |
+| `purge-job-runs` | Cron enqueues it on `STARTERKIT_JOB_RUNS_PURGE_SPEC` (default 04:45); the job deletes `job_runs` rows that finished longer ago than `STARTERKIT_JOB_RUNS_RETENTION` (default 14 days), then returns the freed pages to the file. Setting the retention to `0` disables the purge. |
 | `backup-database` | Cron enqueues it on `STARTERKIT_BACKUP_SPEC` (default 03:30) unless `STARTERKIT_BACKUP_KEEP` is `0`; the job copies the database with `VACUUM INTO` and keeps the newest copies. See [data-layer.md](data-layer.md). |
 | `notify-user-banned` | Enqueued inside the transaction that writes the ban, with an idempotency key minted by that enqueue. The job loads the user and the ban and hands the notice and the key to `internal/notifier`. A user deleted or unbanned between the enqueue and the run is the answer, not a failure. |
 
@@ -232,20 +252,24 @@ The admin panel's System section shows both mechanisms, read-only:
 - **Cron jobs** lists every job added to `cronjobs.Runner`, its spec and its
   next run, from `Runner.Schedule()` — robfig's own entries, nothing stored.
   A job disabled by its config (`STARTERKIT_BACKUP_KEEP=0`) is never added, so
-  it is not listed.
+  it is not listed. Each row also shows the job's last run from `job_runs`,
+  matched on the job's name: when it started, its outcome, how long it took,
+  and its error on a line of its own. In the kit a cron tick enqueues the job
+  of the same name, so this is the outcome of the work, not of the enqueue. A
+  job with no row yet says "Not run yet".
 - **Job queue** lists the newest rows of the `goqite` table, both queues, with
   a state the case `listjobqueue` derives from `queue`, `received` and
   `timeout`: waiting (never received), running or awaiting retry (received,
   still hidden — a job on its last attempt included), retry due (received,
   visible again), failed out of attempts (`received >= MaxReceive` and
   visible) and set aside (`jobs-dead`). Last update is the row's `updated`,
-  which goqite bumps on every receive and timeout extension.
+  which goqite bumps on every receive and timeout extension. Under the queue,
+  **Recent runs** lists the newest `job_runs` rows, newest first: the
+  finished and failed runs the queue no longer holds.
 
-What neither page can show, because nothing records it: a cron's last run, its
-outcome, duration and error, and a job's error text. A job that succeeds is
-deleted from the table, and goqite does not tell "running" apart from "failed,
-waiting out its timeout" — both are a received row whose timeout has not
-passed.
+What the pages still cannot show: goqite does not tell "running" apart from
+"failed, waiting out its timeout" — both are a received row whose timeout has
+not passed. The failure itself is in Recent runs.
 
 ## Shutdown
 

@@ -9,6 +9,7 @@ import (
 	"context"
 
 	"starterkit/internal/dbtime"
+	"starterkit/internal/jobs"
 	"starterkit/internal/mcpkey"
 )
 
@@ -32,6 +33,15 @@ delete from audit_log where created_at < ?
 
 func (q *WriteQueries) DBDeleteAuditLogBefore(ctx context.Context, createdAt dbtime.Stamp) error {
 	_, err := q.db.ExecContext(ctx, dBDeleteAuditLogBefore, createdAt)
+	return err
+}
+
+const dBDeleteJobRunsBefore = `-- name: DBDeleteJobRunsBefore :exec
+delete from job_runs where finished_at < ?
+`
+
+func (q *WriteQueries) DBDeleteJobRunsBefore(ctx context.Context, finishedAt dbtime.Stamp) error {
+	_, err := q.db.ExecContext(ctx, dBDeleteJobRunsBefore, finishedAt)
 	return err
 }
 
@@ -92,6 +102,32 @@ func (q *WriteQueries) DBInsertAuditLog(ctx context.Context, arg DBInsertAuditLo
 		arg.Detail,
 		arg.Ip,
 		arg.CreatedAt,
+	)
+	return err
+}
+
+const dBInsertJobRun = `-- name: DBInsertJobRun :exec
+insert into job_runs (job, outcome, started_at, finished_at, duration_ms, error)
+values (?, ?, ?, ?, ?, ?)
+`
+
+type DBInsertJobRunParams struct {
+	Job        string        `json:"job"`
+	Outcome    jobs.Outcome  `json:"outcome"`
+	StartedAt  dbtime.Stamp  `json:"started_at"`
+	FinishedAt dbtime.Stamp  `json:"finished_at"`
+	DurationMs jobs.Duration `json:"duration_ms"`
+	Error      *string       `json:"error"`
+}
+
+func (q *WriteQueries) DBInsertJobRun(ctx context.Context, arg DBInsertJobRunParams) error {
+	_, err := q.db.ExecContext(ctx, dBInsertJobRun,
+		arg.Job,
+		arg.Outcome,
+		arg.StartedAt,
+		arg.FinishedAt,
+		arg.DurationMs,
+		arg.Error,
 	)
 	return err
 }

@@ -18,6 +18,7 @@ import (
 	"starterkit/internal/confread"
 	"starterkit/internal/dbmate/sqlite"
 	"starterkit/internal/gateauth"
+	"starterkit/internal/jobs"
 	"starterkit/internal/logger"
 	"starterkit/internal/mcpserver"
 	"starterkit/internal/metrics"
@@ -43,6 +44,7 @@ type Config struct {
 	Gate     gateauth.Config
 	Audit    audit.Config
 	Backup   backup.Config
+	Jobs     jobs.Config
 	Notifier notifier.Config
 	Proxies  clientip.Config
 	Metrics  metrics.Config
@@ -85,6 +87,7 @@ func Parse(args, environ []string) (*Config, error) {
 	cfg.Gate.Register(r)
 	cfg.Audit.Register(r)
 	cfg.Backup.Register(r)
+	cfg.Jobs.Register(r)
 	cfg.Notifier.Register(r)
 	cfg.Proxies.Register(r)
 	cfg.Metrics.Register(r)
@@ -99,6 +102,7 @@ func Parse(args, environ []string) (*Config, error) {
 	cfg.Gate.Check(r)
 	cfg.Audit.Check(r)
 	cfg.Backup.Check(r)
+	cfg.Jobs.Check(r)
 	cfg.Notifier.Check(r)
 	cfg.Metrics.Check(r)
 	cfg.MCP.Check(r)

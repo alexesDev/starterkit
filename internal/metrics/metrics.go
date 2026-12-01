@@ -37,6 +37,7 @@ type Metrics struct {
 	usersBanned   prometheus.Counter
 	adminChanged  *prometheus.CounterVec
 	jobsFinished  *prometheus.CounterVec
+	jobRunsLost   *prometheus.CounterVec
 	notifications *prometheus.CounterVec
 	cronFailures  *prometheus.CounterVec
 
@@ -64,6 +65,8 @@ func New(env Env, config Config) *Metrics {
 			"Admin access granted or revoked.", "action"),
 		jobsFinished: counterVec(config, "jobs_finished_total",
 			"Background jobs that ran to completion.", "job", "outcome"),
+		jobRunsLost: counterVec(config, "job_runs_unrecorded_total",
+			"Job runs whose row in job_runs could not be written.", "job"),
 		notifications: counterVec(config, "notifications_total",
 			"Notices handed to the notifier.", "kind"),
 		cronFailures: counterVec(config, "cron_failures_total",
@@ -78,7 +81,7 @@ func New(env Env, config Config) *Metrics {
 
 	registry.MustRegister(
 		m.signIns, m.adminDenied, m.usersBanned,
-		m.adminChanged, m.jobsFinished, m.notifications, m.tableRows, m.jobsDead,
+		m.adminChanged, m.jobsFinished, m.jobRunsLost, m.notifications, m.tableRows, m.jobsDead,
 		m.cronFailures, m.cronLastSuccess,
 	)
 
@@ -179,6 +182,10 @@ func (m *Metrics) MetricsIncreaseJobFinished(_ context.Context, job string, err 
 	}
 
 	m.jobsFinished.WithLabelValues(job, outcome).Inc()
+}
+
+func (m *Metrics) MetricsIncreaseJobRunUnrecorded(_ context.Context, job string) {
+	m.jobRunsLost.WithLabelValues(job).Inc()
 }
 
 func (m *Metrics) MetricsRecordCronRun(_ context.Context, job string, err error) {

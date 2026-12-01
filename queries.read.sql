@@ -120,3 +120,12 @@ select k.id as key_id,
   left join admins a on a.user_id = u.id
   left join user_bans b on b.user_id = u.id
  where k.key_hash = ?;
+
+-- name: DBGetLastJobRun :one
+select * from job_runs where job = ? order by id desc limit 1;
+
+-- name: DBListJobRuns :many
+select * from job_runs order by id desc limit ?;
+
+-- name: DBCountJobRuns :one
+select count(*) from job_runs;

@@ -140,6 +140,42 @@ does: past `STARTERKIT_MCP_RESPONSE_CHARS` (default 20000) the answer stops on a
 character boundary, and its last line says where it was cut, out of how much,
 and how to narrow the document: fewer fields, or fewer nodes.
 
+### A tool refuses an argument it does not know
+
+A handler reads each argument by name with a default, so an argument it has
+never heard of is not an error to it: it is the default. That is how a
+misspelt name posts to the wrong place instead of failing. So the server fails
+the call before any handler runs.
+
+`refuseWrongArguments`, a receiving middleware, compares the keys of a
+`tools/call` with the properties of the tool's input schema. Tools are
+registered through `addTool`, which keeps the schema inferred from the input
+type beside the SDK's own, so a new tool is covered by registering it. The
+answer is a tool error (`isError: true`), not a protocol error, so the model
+reads it:
+
+```
+graphql_query: unknown argument "quey" (did you mean query?); missing required argument "query". The call was not run. graphql_query takes these arguments:
+- query (string, required): the GraphQL document to run
+- operationName (string, optional): the operation to run when the document holds several
+- variables (object, optional): values for the document's variables
+Call graphql_query again with exactly these argument names. Read first: instructions(topics=["graphql_query"]).
+```
+
+It names every unknown key, the nearest valid name by spelling when one is
+close, every missing required argument, and the whole parameter list with type,
+required or optional, and description. Every argument therefore carries a
+`jsonschema` description, and `TestEveryToolRefusesAnArgumentItDoesNotKnow`
+fails a tool that has an undescribed one.
+
+The SDK alone already refused an unknown key, with `unexpected additional
+properties ["topic"]` and nothing else: the model learned that it was wrong and
+not what was right.
+
+Every other error a tool returns follows the same rule: it says what to call or
+what to change next (`unknown topic "x"; the topics are: ...`, `at most 5
+topics per call: split the list over several calls`).
+
 ## The SDK
 
 `github.com/modelcontextprotocol/go-sdk`, the official one, maintained by the

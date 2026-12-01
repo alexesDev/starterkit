@@ -23,8 +23,8 @@ const (
 
 var (
 	ErrUnknownTopic   = errors.New("unknown topic")
-	ErrTooManyTopics  = fmt.Errorf("at most %d topics per call", maxTopicsPerCall)
-	ErrTopicsAndQuery = errors.New("pass topics or query, not both")
+	ErrTooManyTopics  = fmt.Errorf("at most %d topics per call: split the list over several calls", maxTopicsPerCall)
+	ErrTopicsAndQuery = errors.New("pass topics to read them or query to search them, not both")
 )
 
 type topic struct {

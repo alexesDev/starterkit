@@ -94,12 +94,12 @@ func state(row db.DBListJobMessagesRow, input Input, hidden bool) model.QueuedJo
 	switch {
 	case row.Queue == input.DeadQueue:
 		return model.QueuedJobStateSetAside
-	case row.Received >= input.MaxReceive:
-		return model.QueuedJobStateExhausted
 	case row.Received == 0:
 		return model.QueuedJobStateWaiting
 	case hidden:
 		return model.QueuedJobStateReceived
+	case row.Received >= input.MaxReceive:
+		return model.QueuedJobStateExhausted
 	default:
 		return model.QueuedJobStateRetryDue
 	}

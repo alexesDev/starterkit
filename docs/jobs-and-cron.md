@@ -236,8 +236,10 @@ The admin panel's System section shows both mechanisms, read-only:
 - **Job queue** lists the newest rows of the `goqite` table, both queues, with
   a state the case `listjobqueue` derives from `queue`, `received` and
   `timeout`: waiting (never received), running or awaiting retry (received,
-  still hidden), retry due (received, visible again), failed out of attempts
-  (`received >= MaxReceive`) and set aside (`jobs-dead`).
+  still hidden — a job on its last attempt included), retry due (received,
+  visible again), failed out of attempts (`received >= MaxReceive` and
+  visible) and set aside (`jobs-dead`). Last update is the row's `updated`,
+  which goqite bumps on every receive and timeout extension.
 
 What neither page can show, because nothing records it: a cron's last run, its
 outcome, duration and error, and a job's error text. A job that succeeds is

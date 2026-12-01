@@ -20,7 +20,7 @@ $starterkit_system_queue $mol_page
 				title \Enqueued
 				value <= row_enqueued* \
 			<= Attempted* $starterkit_labeler_moment
-				title \Last attempt
+				title \Last update
 				value <= row_attempted* \
 	Columns $airkit_columns
 		sticky true
@@ -29,7 +29,7 @@ $starterkit_system_queue $mol_page
 			<= state_column_title @ \State
 			<= attempts_column_title @ \Attempts
 			<= enqueued_column_title @ \Enqueued
-			<= attempted_column_title @ \Last attempt
+			<= attempted_column_title @ \Last update
 	body /
 		<= Columns
 		<= List $mol_list

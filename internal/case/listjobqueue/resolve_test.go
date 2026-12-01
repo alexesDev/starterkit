@@ -127,3 +127,13 @@ func TestFirstIsClampedToThePageMax(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, int64(500), asked)
 }
+
+func TestAJobOnItsLastAttemptIsRunningUntilItsTimeoutPasses(t *testing.T) {
+	rows := []db.DBListJobMessagesRow{message(t, "last", "jobs", 3, future)}
+
+	var asked int64
+
+	result, err := listjobqueue.Resolve(t.Context(), env(rows, &asked), input())
+	require.NoError(t, err)
+	require.Equal(t, model.QueuedJobStateReceived, result.Nodes[0].State)
+}

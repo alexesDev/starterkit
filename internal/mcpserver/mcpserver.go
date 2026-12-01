@@ -17,7 +17,6 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/vektah/gqlparser/v2/ast"
 
-	"starterkit/internal/confread"
 	"starterkit/internal/graph"
 	"starterkit/internal/textsearch"
 )
@@ -36,7 +35,11 @@ const (
 
 var (
 	ErrTypesAndQuery     = errors.New("pass types to read definitions or query to search the schema, not both")
-	ErrContextOutOfRange = fmt.Errorf("before and after must be between 0 and %d: pass a number in range, or leave them out for %d lines", maxContext, defaultContext)
+	ErrContextOutOfRange = fmt.Errorf(
+		"before and after must be between 0 and %d: pass a number in range, or leave them out for %d lines",
+		maxContext,
+		defaultContext,
+	)
 )
 
 type Env interface {
@@ -49,8 +52,6 @@ type ToolCall struct {
 	Tool  string
 	Query string
 }
-
-type Version string
 
 type InstructionsInput struct {
 	Topics  []string `json:"topics,omitempty"   jsonschema:"topic names to read, at most 5; none reads the index"`
@@ -72,51 +73,16 @@ type RequestInput struct {
 	OperationName string         `json:"operationName,omitempty" jsonschema:"the operation to run when the document holds several"`
 }
 
-type Config struct {
-	ResponseChars int
-	Version       Version
-}
-
-func DefaultConfig() Config {
-	return Config{ResponseChars: 20000}
-}
-
-func (c *Config) Register(r *confread.Reader) {
-	*c = DefaultConfig()
-
-	set := func(raw string) error {
-		value, err := strconv.Atoi(raw)
-		if err != nil {
-			return errors.New("must be a whole number of characters")
-		}
-
-		c.ResponseChars = value
-
-		return nil
-	}
-
-	r.Func("mcp-response-chars", strconv.Itoa(c.ResponseChars), "longest GraphQL answer an MCP tool returns before cutting it", set)
-}
-
-func (c *Config) Check(r *confread.Reader) {
-	r.Require("mcp-response-chars", c.ResponseChars > 0, "must be positive")
-}
-
 const serverInstructions = "The GraphQL API of this admin panel, as the person who created your key.\n" +
-	"Start with instructions(): the index of a short manual, one topic per tool.\n" +
+	"Start with instructions(): the index of short instructions, one topic per tool.\n" +
 	"Read with graphql_query, change with graphql_mutation; find fields with graphql_introspection first."
-
-const introspectionHelp = "Search first, then fetch only the types you need; never pull the whole schema.\n" +
-	"  graphql_introspection(query=\"user ban\", before=1, after=3)   grep the SDL; each hit names its type and the path to it\n" +
-	"  graphql_introspection(types=[\"Query\"])                      full definitions, up to five types; this is how a root's fields come\n" +
-	"\nEntry points:\n"
 
 func readFirst(topic string) string {
 	return ` Read first: instructions(topics=["` + topic + `"]).`
 }
 
 func NewHandler(env Env, config Config) http.Handler {
-	server := newServer(env, config, loadManual())
+	server := newServer(env, config, loadInstructions())
 
 	options := &mcp.StreamableHTTPOptions{
 		Stateless:    true,
@@ -132,7 +98,7 @@ func lookup() *mcp.ToolAnnotations {
 	return &mcp.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true, OpenWorldHint: new(false)}
 }
 
-func newServer(env Env, config Config, guide manual) *mcp.Server {
+func newServer(env Env, config Config, guide instructions) *mcp.Server {
 	implementation := &mcp.Implementation{Name: "starterkit", Version: string(config.Version)}
 	server := mcp.NewServer(implementation, &mcp.ServerOptions{Instructions: serverInstructions})
 	schemas := toolSchemas{}
@@ -140,7 +106,7 @@ func newServer(env Env, config Config, guide manual) *mcp.Server {
 
 	instructionsTool := &mcp.Tool{
 		Name: ToolInstructions,
-		Description: "The manual for this server: how the schema is shaped and how to use each tool. " +
+		Description: "The instructions for this server: how the schema is shaped and how to use each tool. " +
 			"Call instructions() for the index, topics=[...] to read, query=... to search. " +
 			"Topics: " + strings.Join(guide.names, ", ") + ".",
 		Annotations: lookup(),
@@ -199,7 +165,7 @@ func newServer(env Env, config Config, guide manual) *mcp.Server {
 	return server
 }
 
-func answerInstructions(guide manual, input InstructionsInput) (string, error) {
+func answerInstructions(guide instructions, input InstructionsInput) (string, error) {
 	if len(input.Topics) > 0 && input.Query != "" {
 		return "", ErrTopicsAndQuery
 	}

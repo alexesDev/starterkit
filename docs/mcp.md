@@ -14,14 +14,14 @@ Authorization: Bearer mcp_…
 
 | Tool | Arguments | Answer | Annotations |
 |---|---|---|---|
-| `instructions` | none, `topics`, or `query` + `query_op` | the manual: the index, up to five topics, or a search | read-only, idempotent |
+| `instructions` | none, `topics`, or `query` + `query_op` | the instructions: the index, up to five topics, or a search | read-only, idempotent |
 | `graphql_introspection` | none, `types`, or `query` + `query_op` + `before` / `after` | the schema: help with the entry points, up to five type definitions, or a grep | read-only, idempotent |
 | `graphql_query` | `query`, `variables`, `operationName` | the GraphQL response; refuses a mutation | read-only, idempotent |
 | `graphql_mutation` | the same | the GraphQL response; refuses a query | destructive |
 
 Every tool answers a small piece at a time. A model pays for each line it reads
 on every turn after, so nothing here returns "all of it" by default: not the
-manual, not the schema, not a long query result.
+instructions, not the schema, not a long query result.
 
 Reads and writes are two tools because an annotation describes a whole tool. A
 host may run a read-only tool without asking and in parallel, and ask a person
@@ -35,11 +35,11 @@ otherwise.
 The server also fills the protocol's `instructions` field with three lines:
 what this is, and to start with `instructions()`. Hosts that read the field put
 it in the model's system prompt, and some do not read it at all, so it points
-to the manual rather than being one.
+to the instructions tool rather than being it.
 
-### The manual is a set of topics
+### The instructions are a set of topics
 
-`internal/mcpserver/manual/*.md`, embedded in the binary. Each file is a topic
+`internal/mcpserver/instructions/*.md`, embedded in the binary. Each file is a topic
 named after the file; its first line is its title.
 
 - `instructions()` returns `index.md`: a table of "when this → topic", one line
@@ -60,7 +60,7 @@ concern such as errors or mutations — so a call returns only what the model
 needs. A topic that grows long becomes two topics that link to each other, not
 one long file. `index.md` opens by saying so, for whoever adds the next one.
 
-This is how any MCP surface built on the kit ships its manual: a directory of
+This is how any MCP surface built on the kit ships its instructions: a directory of
 short topics, an index, `topics` and `query` on one `instructions` tool.
 
 ### A tool description is a few sentences that end with its topic
@@ -77,7 +77,7 @@ A single line proved too little: hosts that search tools search the
 description, and a model that acts on too little reads the pointer last if at
 all. A few sentences cost tens of tokens per tool, paid once per conversation.
 
-`instructions` itself says it is the manual, how to call it, and lists the
+`instructions` itself says what it is, how to call it, and lists the
 topic names on one line, because a model does not search for what it does not
 know is there.
 
@@ -99,7 +99,7 @@ type only they reach — in every mode. Both views are built once at boot
 
 - No arguments: help, not schema. Three lines on how to use the tool with
   example calls ("search first, then the types you need, never the whole
-  schema"), then the entry points without their fields: `Query` and
+  schema"), embedded from `internal/mcpserver/introspection_help.md`, then the entry points without their fields: `Query` and
   `Mutation`, and under each the argument-less fields that return an object
   (`Query.admin -> AdminQuery (fields: 7)`), then the topic to read. It stays
   a dozen lines however large the schema grows, and an owner who is not an

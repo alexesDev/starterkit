@@ -9,6 +9,7 @@ import (
 	goqitejobs "maragu.dev/goqite/jobs"
 
 	"starterkit/internal/case/deadletterjobs"
+	"starterkit/internal/case/listjobqueue"
 	"starterkit/internal/case/notifyuserbanned"
 	"starterkit/internal/case/purgeauditlog"
 	"starterkit/internal/db"
@@ -62,6 +63,16 @@ func (a *app) DeadJobs(ctx context.Context) (metrics.DeadJobs, error) {
 	}
 
 	return metrics.DeadJobs{Exhausted: exhausted, SetAside: setAside}, nil
+}
+
+func (a *app) ListJobQueue(ctx context.Context, first *int64) (*listjobqueue.Result, error) {
+	input := listjobqueue.Input{
+		First:      first,
+		DeadQueue:  jobDeadQueue,
+		MaxReceive: jobMaxReceive,
+	}
+
+	return listjobqueue.Resolve(ctx, a, input)
 }
 
 func (a *app) EnqueueJob(ctx context.Context, id string, payload any, priority int) error {

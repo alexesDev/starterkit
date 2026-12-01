@@ -67,9 +67,12 @@ type Metrics struct {
 	adminChanged  *prometheus.CounterVec
 	jobsFinished  *prometheus.CounterVec
 	notifications *prometheus.CounterVec
+	cronFailures  *prometheus.CounterVec
 
 	tableRows *prometheus.GaugeVec
 	jobsDead  *prometheus.GaugeVec
+
+	cronLastSuccess *prometheus.GaugeVec
 }
 
 func New(env Env, config Config) *Metrics {
@@ -92,15 +95,20 @@ func New(env Env, config Config) *Metrics {
 			"Background jobs that ran to completion.", "job", "outcome"),
 		notifications: counterVec(config, "notifications_total",
 			"Notices handed to the notifier.", "kind"),
+		cronFailures: counterVec(config, "cron_failures_total",
+			"Cron ticks whose run returned an error or panicked; in the kit a run enqueues the job of the same name.", "job"),
 
 		tableRows: gaugeVec(config, "table_rows", "Rows currently in each table.", "table"),
 		jobsDead: gaugeVec(config, "jobs_dead",
 			"Queued jobs that will never run again: exhausted their receives, or set aside with no handler.", "reason"),
+		cronLastSuccess: gaugeVec(config, "cron_last_success_timestamp_seconds",
+			"Unix time of the last cron tick whose run returned no error, since the process started.", "job"),
 	}
 
 	registry.MustRegister(
 		m.signIns, m.adminDenied, m.usersBanned,
 		m.adminChanged, m.jobsFinished, m.notifications, m.tableRows, m.jobsDead,
+		m.cronFailures, m.cronLastSuccess,
 	)
 
 	return m
@@ -200,4 +208,14 @@ func (m *Metrics) MetricsIncreaseJobFinished(_ context.Context, job string, err 
 	}
 
 	m.jobsFinished.WithLabelValues(job, outcome).Inc()
+}
+
+func (m *Metrics) MetricsRecordCronRun(_ context.Context, job string, err error) {
+	if err != nil {
+		m.cronFailures.WithLabelValues(job).Inc()
+
+		return
+	}
+
+	m.cronLastSuccess.WithLabelValues(job).SetToCurrentTime()
 }

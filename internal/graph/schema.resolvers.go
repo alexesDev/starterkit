@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"starterkit/internal/appreq"
 	"starterkit/internal/buildinfo"
+	"starterkit/internal/cronjobs"
 	"starterkit/internal/db"
 	"starterkit/internal/graph/generated"
 	"starterkit/internal/graph/model"
@@ -111,6 +112,16 @@ func (r *adminQueryResolver) Build(ctx context.Context, obj *model1.AdminQuery) 
 	build := r.Env.Build()
 
 	return &build, nil
+}
+
+// CronJobs is the resolver for the cronJobs field.
+func (r *adminQueryResolver) CronJobs(ctx context.Context, obj *model1.AdminQuery) ([]cronjobs.Scheduled, error) {
+	return r.Env.CronSchedule(), nil
+}
+
+// JobQueue is the resolver for the jobQueue field.
+func (r *adminQueryResolver) JobQueue(ctx context.Context, obj *model1.AdminQuery, first *int64) (*model.JobQueue, error) {
+	return r.Env.ListJobQueue(ctx, first)
 }
 
 // IsAdmin is the resolver for the isAdmin field.

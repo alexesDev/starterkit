@@ -1,0 +1,31 @@
+$starterkit_system_cron $mol_page
+	title \Cron jobs
+	close_icon null $mol_view
+	tools /
+		<= close_icon
+	Row* $mol_row
+		minimal_height 24
+		minimal_width 480
+		sub /
+			<= Job* $starterkit_labeler_name
+				title \Job
+				value <= row_job* \
+			<= Schedule* $starterkit_labeler_name
+				title \Schedule
+				value <= row_schedule* \
+			<= Next* $starterkit_labeler_moment
+				title \Next run
+				value <= row_next* \
+	Columns $airkit_columns
+		sticky true
+		titles /
+			<= job_column_title @ \Job
+			<= schedule_column_title @ \Schedule
+			<= next_column_title @ \Next run
+	body /
+		<= Columns
+		<= List $mol_list
+			rows <= rows /
+			Empty <= Empty $mol_view
+				sub /
+					<= empty_text @ \No cron job is scheduled.

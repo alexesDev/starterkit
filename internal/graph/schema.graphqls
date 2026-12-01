@@ -59,6 +59,37 @@ type AdminQuery @goModel(model: "starterkit/internal/model.AdminQuery") {
   mcpKeys(first: Int64, after: Cursor): MCPKeysConnection!
   mcpKey(id: Int64!): MCPKey
   build: Build!
+  cronJobs: [CronJob!]!
+  jobQueue(first: Int64): JobQueue!
+}
+
+type CronJob @goModel(model: "starterkit/internal/cronjobs.Scheduled") {
+  id: String!
+  spec: String!
+  nextRunAt: Timestamp
+}
+
+type JobQueue {
+  totalCount: Int64!
+  nodes: [QueuedJob!]!
+}
+
+type QueuedJob {
+  id: String!
+  name: String
+  state: QueuedJobState!
+  attempts: Int64!
+  maxAttempts: Int64!
+  enqueuedAt: Timestamp!
+  updatedAt: Timestamp!
+}
+
+enum QueuedJobState {
+  WAITING
+  RECEIVED
+  RETRY_DUE
+  EXHAUSTED
+  SET_ASIDE
 }
 
 type Build @goModel(model: "starterkit/internal/buildinfo.Info") {

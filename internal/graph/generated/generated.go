@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"math"
 	"starterkit/internal/buildinfo"
+	"starterkit/internal/cronjobs"
 	"starterkit/internal/db"
 	"starterkit/internal/dbtime"
 	model1 "starterkit/internal/graph/model"
@@ -72,6 +73,8 @@ type AdminQueryResolver interface {
 	MCPKeys(ctx context.Context, obj *model.AdminQuery, first *int64, after *page.Cursor) (*model1.MCPKeysConnection, error)
 	MCPKey(ctx context.Context, obj *model.AdminQuery, id int64) (*db.DBListMCPKeysRow, error)
 	Build(ctx context.Context, obj *model.AdminQuery) (*buildinfo.Info, error)
+	CronJobs(ctx context.Context, obj *model.AdminQuery) ([]cronjobs.Scheduled, error)
+	JobQueue(ctx context.Context, obj *model.AdminQuery, first *int64) (*model1.JobQueue, error)
 }
 type AdminUserResolver interface {
 	IsAdmin(ctx context.Context, obj *db.DBListUsersRow) (bool, error)
@@ -267,6 +270,37 @@ type AdminQuery @goModel(model: "starterkit/internal/model.AdminQuery") {
   mcpKeys(first: Int64, after: Cursor): MCPKeysConnection!
   mcpKey(id: Int64!): MCPKey
   build: Build!
+  cronJobs: [CronJob!]!
+  jobQueue(first: Int64): JobQueue!
+}
+
+type CronJob @goModel(model: "starterkit/internal/cronjobs.Scheduled") {
+  id: String!
+  spec: String!
+  nextRunAt: Timestamp
+}
+
+type JobQueue {
+  totalCount: Int64!
+  nodes: [QueuedJob!]!
+}
+
+type QueuedJob {
+  id: String!
+  name: String
+  state: QueuedJobState!
+  attempts: Int64!
+  maxAttempts: Int64!
+  enqueuedAt: Timestamp!
+  updatedAt: Timestamp!
+}
+
+enum QueuedJobState {
+  WAITING
+  RECEIVED
+  RETRY_DUE
+  EXHAUSTED
+  SET_ASIDE
 }
 
 type Build @goModel(model: "starterkit/internal/buildinfo.Info") {
@@ -489,6 +523,10 @@ func (ec *executionContext) childFields_AdminQuery(ctx context.Context, field gr
 		return ec.fieldContext_AdminQuery_mcpKey(ctx, field)
 	case "build":
 		return ec.fieldContext_AdminQuery_build(ctx, field)
+	case "cronJobs":
+		return ec.fieldContext_AdminQuery_cronJobs(ctx, field)
+	case "jobQueue":
+		return ec.fieldContext_AdminQuery_jobQueue(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type AdminQuery", field.Name)
 }
@@ -569,6 +607,18 @@ func (ec *executionContext) childFields_Build(ctx context.Context, field graphql
 	return nil, fmt.Errorf("no field named %q was found under type Build", field.Name)
 }
 
+func (ec *executionContext) childFields_CronJob(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "id":
+		return ec.fieldContext_CronJob_id(ctx, field)
+	case "spec":
+		return ec.fieldContext_CronJob_spec(ctx, field)
+	case "nextRunAt":
+		return ec.fieldContext_CronJob_nextRunAt(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type CronJob", field.Name)
+}
+
 func (ec *executionContext) childFields_FieldMessage(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 	switch field.Name {
 	case "name":
@@ -577,6 +627,16 @@ func (ec *executionContext) childFields_FieldMessage(ctx context.Context, field 
 		return ec.fieldContext_FieldMessage_value(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type FieldMessage", field.Name)
+}
+
+func (ec *executionContext) childFields_JobQueue(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "totalCount":
+		return ec.fieldContext_JobQueue_totalCount(ctx, field)
+	case "nodes":
+		return ec.fieldContext_JobQueue_nodes(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type JobQueue", field.Name)
 }
 
 func (ec *executionContext) childFields_MCPKey(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -617,6 +677,26 @@ func (ec *executionContext) childFields_PageInfo(ctx context.Context, field grap
 		return ec.fieldContext_PageInfo_endCursor(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type PageInfo", field.Name)
+}
+
+func (ec *executionContext) childFields_QueuedJob(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "id":
+		return ec.fieldContext_QueuedJob_id(ctx, field)
+	case "name":
+		return ec.fieldContext_QueuedJob_name(ctx, field)
+	case "state":
+		return ec.fieldContext_QueuedJob_state(ctx, field)
+	case "attempts":
+		return ec.fieldContext_QueuedJob_attempts(ctx, field)
+	case "maxAttempts":
+		return ec.fieldContext_QueuedJob_maxAttempts(ctx, field)
+	case "enqueuedAt":
+		return ec.fieldContext_QueuedJob_enqueuedAt(ctx, field)
+	case "updatedAt":
+		return ec.fieldContext_QueuedJob_updatedAt(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type QueuedJob", field.Name)
 }
 
 func (ec *executionContext) childFields_SignOutPayload(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -928,6 +1008,20 @@ func (ec *executionContext) field_AdminQuery_auditLog_args(ctx context.Context, 
 		return nil, err
 	}
 	args["after"] = arg1
+	return args, nil
+}
+
+func (ec *executionContext) field_AdminQuery_jobQueue_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "first",
+		func(ctx context.Context, v any) (*int64, error) {
+			return ec.unmarshalOInt642ᚖint64(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["first"] = arg0
 	return args, nil
 }
 
@@ -1796,6 +1890,82 @@ func (ec *executionContext) fieldContext_AdminQuery_build(_ context.Context, fie
 	return fc, nil
 }
 
+func (ec *executionContext) _AdminQuery_cronJobs(ctx context.Context, field graphql.CollectedField, obj *model.AdminQuery) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AdminQuery_cronJobs(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.AdminQuery().CronJobs(ctx, obj)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []cronjobs.Scheduled) graphql.Marshaler {
+			return ec.marshalNCronJob2ᚕstarterkitᚋinternalᚋcronjobsᚐScheduledᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AdminQuery_cronJobs(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "AdminQuery",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_CronJob(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _AdminQuery_jobQueue(ctx context.Context, field graphql.CollectedField, obj *model.AdminQuery) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AdminQuery_jobQueue(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.AdminQuery().JobQueue(ctx, obj, fc.Args["first"].(*int64))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model1.JobQueue) graphql.Marshaler {
+			return ec.marshalNJobQueue2ᚖstarterkitᚋinternalᚋgraphᚋmodelᚐJobQueue(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AdminQuery_jobQueue(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "AdminQuery",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_JobQueue(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_AdminQuery_jobQueue_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _AdminUser_id(ctx context.Context, field graphql.CollectedField, obj *db.DBListUsersRow) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -2466,6 +2636,84 @@ func (ec *executionContext) fieldContext_CreateMCPKeyPayload_key(_ context.Conte
 	return graphql.NewScalarFieldContext("CreateMCPKeyPayload", field, false, false, errors.New("field of type String does not have child fields"))
 }
 
+func (ec *executionContext) _CronJob_id(ctx context.Context, field graphql.CollectedField, obj *cronjobs.Scheduled) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_CronJob_id(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_CronJob_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("CronJob", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _CronJob_spec(ctx context.Context, field graphql.CollectedField, obj *cronjobs.Scheduled) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_CronJob_spec(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Spec, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_CronJob_spec(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("CronJob", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _CronJob_nextRunAt(ctx context.Context, field graphql.CollectedField, obj *cronjobs.Scheduled) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_CronJob_nextRunAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.NextRunAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *dbtime.Stamp) graphql.Marshaler {
+			return ec.marshalOTimestamp2ᚖstarterkitᚋinternalᚋdbtimeᚐStamp(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_CronJob_nextRunAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "CronJob",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Timestamp(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _DeleteMCPKeyPayload_mcpKeyId(ctx context.Context, field graphql.CollectedField, obj *model1.DeleteMCPKeyPayload) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -2588,6 +2836,61 @@ func (ec *executionContext) _FieldMessage_value(ctx context.Context, field graph
 }
 func (ec *executionContext) fieldContext_FieldMessage_value(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("FieldMessage", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _JobQueue_totalCount(ctx context.Context, field graphql.CollectedField, obj *model1.JobQueue) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_JobQueue_totalCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.TotalCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNInt642int64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_JobQueue_totalCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("JobQueue", field, false, false, errors.New("field of type Int64 does not have child fields"))
+}
+
+func (ec *executionContext) _JobQueue_nodes(ctx context.Context, field graphql.CollectedField, obj *model1.JobQueue) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_JobQueue_nodes(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Nodes, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []model1.QueuedJob) graphql.Marshaler {
+			return ec.marshalNQueuedJob2ᚕstarterkitᚋinternalᚋgraphᚋmodelᚐQueuedJobᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_JobQueue_nodes(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "JobQueue",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_QueuedJob(ctx, field)
+		},
+	}
+	return fc, nil
 }
 
 func (ec *executionContext) _MCPKey_id(ctx context.Context, field graphql.CollectedField, obj *db.DBListMCPKeysRow) (ret graphql.Marshaler) {
@@ -3110,6 +3413,185 @@ func (ec *executionContext) fieldContext_Query___schema(_ context.Context, field
 		IsResolver: false,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			return ec.childFields___Schema(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _QueuedJob_id(ctx context.Context, field graphql.CollectedField, obj *model1.QueuedJob) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_QueuedJob_id(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_QueuedJob_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("QueuedJob", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _QueuedJob_name(ctx context.Context, field graphql.CollectedField, obj *model1.QueuedJob) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_QueuedJob_name(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Name, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_QueuedJob_name(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("QueuedJob", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _QueuedJob_state(ctx context.Context, field graphql.CollectedField, obj *model1.QueuedJob) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_QueuedJob_state(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.State, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v model1.QueuedJobState) graphql.Marshaler {
+			return ec.marshalNQueuedJobState2starterkitᚋinternalᚋgraphᚋmodelᚐQueuedJobState(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_QueuedJob_state(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("QueuedJob", field, false, false, errors.New("field of type QueuedJobState does not have child fields"))
+}
+
+func (ec *executionContext) _QueuedJob_attempts(ctx context.Context, field graphql.CollectedField, obj *model1.QueuedJob) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_QueuedJob_attempts(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Attempts, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNInt642int64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_QueuedJob_attempts(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("QueuedJob", field, false, false, errors.New("field of type Int64 does not have child fields"))
+}
+
+func (ec *executionContext) _QueuedJob_maxAttempts(ctx context.Context, field graphql.CollectedField, obj *model1.QueuedJob) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_QueuedJob_maxAttempts(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.MaxAttempts, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNInt642int64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_QueuedJob_maxAttempts(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("QueuedJob", field, false, false, errors.New("field of type Int64 does not have child fields"))
+}
+
+func (ec *executionContext) _QueuedJob_enqueuedAt(ctx context.Context, field graphql.CollectedField, obj *model1.QueuedJob) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_QueuedJob_enqueuedAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.EnqueuedAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *dbtime.Stamp) graphql.Marshaler {
+			return ec.marshalNTimestamp2ᚖstarterkitᚋinternalᚋdbtimeᚐStamp(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_QueuedJob_enqueuedAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "QueuedJob",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Timestamp(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _QueuedJob_updatedAt(ctx context.Context, field graphql.CollectedField, obj *model1.QueuedJob) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_QueuedJob_updatedAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.UpdatedAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *dbtime.Stamp) graphql.Marshaler {
+			return ec.marshalNTimestamp2ᚖstarterkitᚋinternalᚋdbtimeᚐStamp(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_QueuedJob_updatedAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "QueuedJob",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Timestamp(ctx, field)
 		},
 	}
 	return fc, nil
@@ -5620,6 +6102,82 @@ func (ec *executionContext) _AdminQuery(ctx context.Context, sel ast.SelectionSe
 			}
 
 			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+		case "cronJobs":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._AdminQuery_cronJobs(ctx, field, obj)
+				if res == graphql.Null {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			if field.IsDeferred() {
+				deferredFieldSet.AddField(field)
+				fieldIndex := len(deferredFieldSet.Values) - 1
+				deferredFieldSet.Concurrently(fieldIndex, func(ctx context.Context) graphql.Marshaler {
+					return innerFunc(ctx, deferredFieldSet)
+				})
+
+				for _, deferrable := range field.Deferrables {
+					view, ok := deferLabelToView[deferrable.Label]
+					if !ok {
+						view = deferredFieldSet.NewView()
+						deferLabelToView[deferrable.Label] = view
+					}
+					view.AddIndices(fieldIndex)
+				}
+
+				// don't run the out.Concurrently() call below
+				out.Values[i] = graphql.Null
+				continue
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+		case "jobQueue":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._AdminQuery_jobQueue(ctx, field, obj)
+				if res == graphql.Null {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			if field.IsDeferred() {
+				deferredFieldSet.AddField(field)
+				fieldIndex := len(deferredFieldSet.Values) - 1
+				deferredFieldSet.Concurrently(fieldIndex, func(ctx context.Context) graphql.Marshaler {
+					return innerFunc(ctx, deferredFieldSet)
+				})
+
+				for _, deferrable := range field.Deferrables {
+					view, ok := deferLabelToView[deferrable.Label]
+					if !ok {
+						view = deferredFieldSet.NewView()
+						deferLabelToView[deferrable.Label] = view
+					}
+					view.AddIndices(fieldIndex)
+				}
+
+				// don't run the out.Concurrently() call below
+				out.Values[i] = graphql.Null
+				continue
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -6101,6 +6659,54 @@ func (ec *executionContext) _CreateMCPKeyPayload(ctx context.Context, sel ast.Se
 	return out
 }
 
+var cronJobImplementors = []string{"CronJob"}
+
+func (ec *executionContext) _CronJob(ctx context.Context, sel ast.SelectionSet, obj *cronjobs.Scheduled) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, cronJobImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("CronJob")
+		case "id":
+			out.Values[i] = ec._CronJob_id(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "spec":
+			out.Values[i] = ec._CronJob_spec(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "nextRunAt":
+			out.Values[i] = ec._CronJob_nextRunAt(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
 var deleteMCPKeyPayloadImplementors = []string{"DeleteMCPKeyPayload", "DeleteMCPKeyOrErrorPayload"}
 
 func (ec *executionContext) _DeleteMCPKeyPayload(ctx context.Context, sel ast.SelectionSet, obj *model1.DeleteMCPKeyPayload) graphql.Marshaler {
@@ -6201,6 +6807,49 @@ func (ec *executionContext) _FieldMessage(ctx context.Context, sel ast.Selection
 			}
 		case "value":
 			out.Values[i] = ec._FieldMessage_value(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
+var jobQueueImplementors = []string{"JobQueue"}
+
+func (ec *executionContext) _JobQueue(ctx context.Context, sel ast.SelectionSet, obj *model1.JobQueue) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, jobQueueImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("JobQueue")
+		case "totalCount":
+			out.Values[i] = ec._JobQueue_totalCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "nodes":
+			out.Values[i] = ec._JobQueue_nodes(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -6582,6 +7231,74 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 			})
 			if out.Values[i] == graphql.RequiredNull {
 				atomic.AddUint32(&out.Invalids, 1)
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
+var queuedJobImplementors = []string{"QueuedJob"}
+
+func (ec *executionContext) _QueuedJob(ctx context.Context, sel ast.SelectionSet, obj *model1.QueuedJob) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, queuedJobImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("QueuedJob")
+		case "id":
+			out.Values[i] = ec._QueuedJob_id(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "name":
+			out.Values[i] = ec._QueuedJob_name(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "state":
+			out.Values[i] = ec._QueuedJob_state(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "attempts":
+			out.Values[i] = ec._QueuedJob_attempts(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "maxAttempts":
+			out.Values[i] = ec._QueuedJob_maxAttempts(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "enqueuedAt":
+			out.Values[i] = ec._QueuedJob_enqueuedAt(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "updatedAt":
+			out.Values[i] = ec._QueuedJob_updatedAt(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
 			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
@@ -7610,6 +8327,26 @@ func (ec *executionContext) marshalNCreateMCPKeyOrErrorPayload2starterkitᚋinte
 	return ec._CreateMCPKeyOrErrorPayload(ctx, sel, v)
 }
 
+func (ec *executionContext) marshalNCronJob2starterkitᚋinternalᚋcronjobsᚐScheduled(ctx context.Context, sel ast.SelectionSet, v cronjobs.Scheduled) graphql.Marshaler {
+	return ec._CronJob(ctx, sel, &v)
+}
+
+func (ec *executionContext) marshalNCronJob2ᚕstarterkitᚋinternalᚋcronjobsᚐScheduledᚄ(ctx context.Context, sel ast.SelectionSet, v []cronjobs.Scheduled) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNCronJob2starterkitᚋinternalᚋcronjobsᚐScheduled(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
 func (ec *executionContext) unmarshalNDeleteMCPKeyInput2starterkitᚋinternalᚋgraphᚋmodelᚐDeleteMCPKeyInput(ctx context.Context, v any) (model1.DeleteMCPKeyInput, error) {
 	res, err := ec.unmarshalInputDeleteMCPKeyInput(ctx, v)
 	return res, graphql.ErrorOnPath(ctx, err)
@@ -7659,6 +8396,20 @@ func (ec *executionContext) marshalNInt642int64(ctx context.Context, sel ast.Sel
 		}
 	}
 	return res
+}
+
+func (ec *executionContext) marshalNJobQueue2starterkitᚋinternalᚋgraphᚋmodelᚐJobQueue(ctx context.Context, sel ast.SelectionSet, v model1.JobQueue) graphql.Marshaler {
+	return ec._JobQueue(ctx, sel, &v)
+}
+
+func (ec *executionContext) marshalNJobQueue2ᚖstarterkitᚋinternalᚋgraphᚋmodelᚐJobQueue(ctx context.Context, sel ast.SelectionSet, v *model1.JobQueue) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._JobQueue(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalNMCPKey2starterkitᚋinternalᚋdbᚐDBListMCPKeysRow(ctx context.Context, sel ast.SelectionSet, v db.DBListMCPKeysRow) graphql.Marshaler {
@@ -7718,6 +8469,36 @@ func (ec *executionContext) marshalNPageInfo2ᚖstarterkitᚋinternalᚋpageᚐI
 		return graphql.Null
 	}
 	return ec._PageInfo(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNQueuedJob2starterkitᚋinternalᚋgraphᚋmodelᚐQueuedJob(ctx context.Context, sel ast.SelectionSet, v model1.QueuedJob) graphql.Marshaler {
+	return ec._QueuedJob(ctx, sel, &v)
+}
+
+func (ec *executionContext) marshalNQueuedJob2ᚕstarterkitᚋinternalᚋgraphᚋmodelᚐQueuedJobᚄ(ctx context.Context, sel ast.SelectionSet, v []model1.QueuedJob) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNQueuedJob2starterkitᚋinternalᚋgraphᚋmodelᚐQueuedJob(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) unmarshalNQueuedJobState2starterkitᚋinternalᚋgraphᚋmodelᚐQueuedJobState(ctx context.Context, v any) (model1.QueuedJobState, error) {
+	var res model1.QueuedJobState
+	err := res.UnmarshalGQL(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNQueuedJobState2starterkitᚋinternalᚋgraphᚋmodelᚐQueuedJobState(ctx context.Context, sel ast.SelectionSet, v model1.QueuedJobState) graphql.Marshaler {
+	return v
 }
 
 func (ec *executionContext) unmarshalNRemoveAdminInput2starterkitᚋinternalᚋgraphᚋmodelᚐRemoveAdminInput(ctx context.Context, v any) (model1.RemoveAdminInput, error) {
@@ -7782,6 +8563,16 @@ func (ec *executionContext) marshalNString2string(ctx context.Context, sel ast.S
 
 func (ec *executionContext) marshalNTimestamp2starterkitᚋinternalᚋdbtimeᚐStamp(ctx context.Context, sel ast.SelectionSet, v dbtime.Stamp) graphql.Marshaler {
 	return ec._Timestamp(ctx, sel, &v)
+}
+
+func (ec *executionContext) marshalNTimestamp2ᚖstarterkitᚋinternalᚋdbtimeᚐStamp(ctx context.Context, sel ast.SelectionSet, v *dbtime.Stamp) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._Timestamp(ctx, sel, v)
 }
 
 func (ec *executionContext) unmarshalNUnbanUserInput2starterkitᚋinternalᚋgraphᚋmodelᚐUnbanUserInput(ctx context.Context, v any) (model1.UnbanUserInput, error) {

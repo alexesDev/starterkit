@@ -28,3 +28,7 @@ func (a *app) scheduleJob(id, spec string) error {
 		},
 	})
 }
+
+func (a *app) CronSchedule() []cronjobs.Scheduled {
+	return a.cronRunner.Schedule()
+}

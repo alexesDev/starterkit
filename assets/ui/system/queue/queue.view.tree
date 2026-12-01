@@ -1,0 +1,51 @@
+$starterkit_system_queue $mol_page
+	title \Job queue
+	close_icon null $mol_view
+	tools /
+		<= close_icon
+	Row* $mol_row
+		minimal_height 24
+		minimal_width 640
+		sub /
+			<= Job* $starterkit_labeler_name
+				title \Job
+				value <= row_job* \
+			<= State* $starterkit_labeler_name
+				title \State
+				value <= row_state* \
+			<= Attempts* $starterkit_labeler_name
+				title \Attempts
+				value <= row_attempts* \
+			<= Enqueued* $starterkit_labeler_moment
+				title \Enqueued
+				value <= row_enqueued* \
+			<= Attempted* $starterkit_labeler_moment
+				title \Last attempt
+				value <= row_attempted* \
+	Columns $airkit_columns
+		sticky true
+		titles /
+			<= job_column_title @ \Job
+			<= state_column_title @ \State
+			<= attempts_column_title @ \Attempts
+			<= enqueued_column_title @ \Enqueued
+			<= attempted_column_title @ \Last attempt
+	body /
+		<= Columns
+		<= List $mol_list
+			rows <= rows /
+			Empty <= Empty $mol_view
+				sub /
+					<= empty_text @ \The queue is empty. A job leaves it once it succeeds.
+	foot /
+		<= Total $mol_view
+			style *
+				padding \var(--mol_gap_text)
+			sub /
+				<= total_text \
+	state_waiting @ \Waiting
+	state_received @ \Running or awaiting retry
+	state_retry_due @ \Retry due
+	state_exhausted @ \Failed, out of attempts
+	state_set_aside @ \Set aside, no handler
+	unnamed @ \Undecodable

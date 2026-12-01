@@ -80,6 +80,15 @@ select count(*) from goqite where queue = ?;
 -- name: DBCountExhaustedJobs :one
 select count(*) from goqite where queue = @queue and received >= @max_receive;
 
+-- name: DBListJobMessages :many
+select id, queue, body, created, updated, timeout, received
+  from goqite
+ order by created desc
+ limit ?;
+
+-- name: DBCountJobMessages :one
+select count(*) from goqite;
+
 -- name: DBListMCPKeys :many
 select k.id, k.name, k.created_at, k.last_used_at, k.revoked_at, k.user_id, u.email as owner_email
   from mcp_keys k

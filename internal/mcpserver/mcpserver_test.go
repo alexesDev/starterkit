@@ -127,7 +127,7 @@ func TestEveryToolDescriptionEndsByNamingAnExistingTopic(t *testing.T) {
 			require.Contains(t, tool.Description, "instructions()")
 
 			for _, topic := range []string{"errors", "graphql_query", "graphql_mutation", "overview"} {
-				require.Contains(t, tool.Description, topic, "the manual's description must list its topics")
+				require.Contains(t, tool.Description, topic, "the instructions tool's description must list its topics")
 			}
 
 			continue
@@ -169,7 +169,7 @@ func TestLookupsAreReadOnlyAndMutationsAreNot(t *testing.T) {
 	}
 }
 
-func TestTheServerInstructionsPointToTheManualWithoutBeingIt(t *testing.T) {
+func TestTheServerInstructionsPointToTheInstructionsToolWithoutBeingIt(t *testing.T) {
 	session := connect(t, adminEnv(t))
 
 	said := session.InitializeResult().Instructions

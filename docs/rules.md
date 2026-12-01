@@ -480,7 +480,7 @@ When several MCP tools take the same argument, each one describes it in a
 single line: where the value comes from and which form is preferred —
 `Note path from a search result. Preferred over pid.` The longer
 explanation lives in exactly one place, the tool that produces the value or
-the server's `instructions` manual, and is never copied into every tool. A
+the server's `instructions` tool, and is never copied into every tool. A
 model pays for every copy on every request: eight tools repeating one
 paragraph about note references cost a knowledge base about 1.3k tokens per
 call. A wrong value is caught by the error, and the error says what to pass

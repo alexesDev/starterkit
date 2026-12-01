@@ -12,8 +12,11 @@ import (
 	"starterkit/internal/textsearch"
 )
 
-//go:embed manual/*.md
-var manualFiles embed.FS
+//go:embed instructions/*.md
+var instructionFiles embed.FS
+
+//go:embed introspection_help.md
+var introspectionHelp string
 
 const (
 	indexTopic       = "index"
@@ -33,21 +36,21 @@ type topic struct {
 	lines []string
 }
 
-type manual struct {
+type instructions struct {
 	topics map[string]topic
 	names  []string
 }
 
-func loadManual() manual {
-	entries, err := fs.ReadDir(manualFiles, "manual")
+func loadInstructions() instructions {
+	entries, err := fs.ReadDir(instructionFiles, "instructions")
 	if err != nil {
 		panic(err)
 	}
 
-	loaded := manual{topics: map[string]topic{}}
+	loaded := instructions{topics: map[string]topic{}}
 
 	for _, entry := range entries {
-		raw, readErr := manualFiles.ReadFile(path.Join("manual", entry.Name()))
+		raw, readErr := instructionFiles.ReadFile(path.Join("instructions", entry.Name()))
 		if readErr != nil {
 			panic(readErr)
 		}
@@ -65,7 +68,7 @@ func loadManual() manual {
 	return loaded
 }
 
-func (m manual) read(names []string) (string, error) {
+func (m instructions) read(names []string) (string, error) {
 	if len(names) == 0 {
 		names = []string{indexTopic}
 	}
@@ -99,7 +102,7 @@ func (m manual) read(names []string) (string, error) {
 	return strings.Join(parts, "\n\n"), nil
 }
 
-func (m manual) search(matcher textsearch.Matcher) string {
+func (m instructions) search(matcher textsearch.Matcher) string {
 	type result struct {
 		topic   topic
 		excerpt textsearch.Excerpt

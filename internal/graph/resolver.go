@@ -16,12 +16,14 @@ import (
 	"starterkit/internal/case/deletemcpkey"
 	"starterkit/internal/case/listadmins"
 	"starterkit/internal/case/listauditlog"
+	"starterkit/internal/case/listjobqueue"
 	"starterkit/internal/case/listmcpkeys"
 	"starterkit/internal/case/listusers"
 	"starterkit/internal/case/makeadmin"
 	"starterkit/internal/case/removeadmin"
 	"starterkit/internal/case/revokemcpkey"
 	"starterkit/internal/case/unbanuser"
+	"starterkit/internal/cronjobs"
 	"starterkit/internal/db"
 	"starterkit/internal/logger"
 	"starterkit/internal/model"
@@ -47,6 +49,7 @@ type Env interface {
 	CreateMCPKey(ctx context.Context, input createmcpkey.Input) (createmcpkey.Payload, error)
 	RevokeMCPKey(ctx context.Context, input revokemcpkey.Input) (revokemcpkey.Payload, error)
 	DeleteMCPKey(ctx context.Context, input deletemcpkey.Input) (deletemcpkey.Payload, error)
+	ListJobQueue(ctx context.Context, first *int64) (*listjobqueue.Result, error)
 
 	DBCountUsers(ctx context.Context) (int64, error)
 	DBGetAdminUserByID(ctx context.Context, id int64) (db.DBGetAdminUserByIDRow, error)
@@ -58,6 +61,7 @@ type Env interface {
 	RecordSignOut(ctx context.Context)
 	SignOutURL() string
 	Build() buildinfo.Info
+	CronSchedule() []cronjobs.Scheduled
 	Logger() logger.Logger
 	Now() time.Time
 	MetricsIncreaseAdminDenied(ctx context.Context, operation string)

@@ -1,0 +1,9 @@
+$starterkit_system $starterkit_catalog
+	param \system
+	menu_title \System
+	Spread_default null
+	spreads *
+		cron <= Cron $starterkit_system_cron
+			close_icon <= Spread_close
+		queue <= Queue $starterkit_system_queue
+			close_icon <= Spread_close

@@ -78,6 +78,8 @@ export type AdminQuery = {
   admins: AdminsConnection;
   auditLog: AuditLogConnection;
   build: Build;
+  cronJobs: Array<CronJob>;
+  jobQueue: JobQueue;
   mcpKey?: Maybe<MCPKey>;
   mcpKeys: MCPKeysConnection;
   user?: Maybe<AdminUser>;
@@ -93,6 +95,11 @@ export type AdminQueryadminsArgs = {
 
 export type AdminQueryauditLogArgs = {
   after?: InputMaybe<Scalars['Cursor']['input']>;
+  first?: InputMaybe<Scalars['Int64']['input']>;
+};
+
+
+export type AdminQueryjobQueueArgs = {
   first?: InputMaybe<Scalars['Int64']['input']>;
 };
 
@@ -185,6 +192,13 @@ export type CreateMCPKeyPayload = {
   mcpKeyId: Scalars['Int64']['output'];
 };
 
+export type CronJob = {
+  __typename?: 'CronJob';
+  id: Scalars['String']['output'];
+  nextRunAt?: Maybe<Timestamp>;
+  spec: Scalars['String']['output'];
+};
+
 export type DeleteMCPKeyInput = {
   mcpKeyId: Scalars['Int64']['input'];
 };
@@ -206,6 +220,12 @@ export type FieldMessage = {
   __typename?: 'FieldMessage';
   name: Scalars['String']['output'];
   value: Scalars['String']['output'];
+};
+
+export type JobQueue = {
+  __typename?: 'JobQueue';
+  nodes: Array<QueuedJob>;
+  totalCount: Scalars['Int64']['output'];
 };
 
 export type MCPKey = {
@@ -253,6 +273,25 @@ export type Query = {
   admin: AdminQuery;
   viewer: Viewer;
 };
+
+export type QueuedJob = {
+  __typename?: 'QueuedJob';
+  attempts: Scalars['Int64']['output'];
+  enqueuedAt: Timestamp;
+  id: Scalars['String']['output'];
+  maxAttempts: Scalars['Int64']['output'];
+  name?: Maybe<Scalars['String']['output']>;
+  state: QueuedJobState;
+  updatedAt: Timestamp;
+};
+
+export enum QueuedJobState {
+  EXHAUSTED = 'EXHAUSTED',
+  RECEIVED = 'RECEIVED',
+  RETRY_DUE = 'RETRY_DUE',
+  SET_ASIDE = 'SET_ASIDE',
+  WAITING = 'WAITING'
+}
 
 export type RemoveAdminInput = {
   userId: Scalars['Int64']['input'];

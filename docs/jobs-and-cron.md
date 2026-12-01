@@ -105,6 +105,10 @@ run them after all, register the handler again and move them back with
   is still going, rather than letting two copies race for the single write
   connection.
 - **Panic recovery**, so one bad job does not take the scheduler down.
+- **Outcome metrics**: every run reports to `MetricsRecordCronRun`, which
+  counts a failure or stamps the last success
+  ([metrics-and-shutdown.md](metrics-and-shutdown.md)). A panic counts as a
+  failure.
 
 ```go
 func (a *app) registerCronJobs() error {
@@ -220,6 +224,28 @@ Goqite's `MaxReceive: 3` bounds the retries. A notice whose delivery times out o
 every attempt is dropped after the third, and the job's failure counter in
 `starterkit_jobs_finished_total` is where that shows. A job that must never be
 dropped needs a row that records the outcome, not more retries.
+
+## The System pages
+
+The admin panel's System section shows both mechanisms, read-only:
+
+- **Cron jobs** lists every job added to `cronjobs.Runner`, its spec and its
+  next run, from `Runner.Schedule()` — robfig's own entries, nothing stored.
+  A job disabled by its config (`STARTERKIT_BACKUP_KEEP=0`) is never added, so
+  it is not listed.
+- **Job queue** lists the newest rows of the `goqite` table, both queues, with
+  a state the case `listjobqueue` derives from `queue`, `received` and
+  `timeout`: waiting (never received), running or awaiting retry (received,
+  still hidden — a job on its last attempt included), retry due (received,
+  visible again), failed out of attempts (`received >= MaxReceive` and
+  visible) and set aside (`jobs-dead`). Last update is the row's `updated`,
+  which goqite bumps on every receive and timeout extension.
+
+What neither page can show, because nothing records it: a cron's last run, its
+outcome, duration and error, and a job's error text. A job that succeeds is
+deleted from the table, and goqite does not tell "running" apart from "failed,
+waiting out its timeout" — both are a received row whose timeout has not
+passed.
 
 ## Shutdown
 

@@ -86,6 +86,14 @@ system accepted and will not do — alert on it.
 | `starterkit_admin_changed_total{action}` | `makeadmin` and `removeadmin` |
 | `starterkit_jobs_finished_total{job,outcome}` | `internal/jobs.Register`, around every handler |
 | `starterkit_notifications_total{kind}` | `internal/notifier` |
+| `starterkit_cron_failures_total{job}` | `internal/cronjobs`, a tick whose run returned an error or panicked |
+
+`starterkit_cron_last_success_timestamp_seconds{job}` is the one gauge set from
+code rather than by the update loop: `internal/cronjobs` stamps it when a tick's
+run returns no error. In the kit a run enqueues the job of the same name, so
+this says the tick fired and the job was queued; whether the job then
+succeeded is `starterkit_jobs_finished_total`. Both series appear at a job's
+first tick, and a restart drops them until the next one.
 
 An attempt and an effect are separate facts, and both are recorded. Two
 `mutation:removeAdmin` rows in the audit log next to

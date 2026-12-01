@@ -12,12 +12,14 @@ import (
 	"starterkit/internal/case/deletemcpkey"
 	"starterkit/internal/case/listadmins"
 	"starterkit/internal/case/listauditlog"
+	"starterkit/internal/case/listjobqueue"
 	"starterkit/internal/case/listmcpkeys"
 	"starterkit/internal/case/listusers"
 	"starterkit/internal/case/makeadmin"
 	"starterkit/internal/case/removeadmin"
 	"starterkit/internal/case/revokemcpkey"
 	"starterkit/internal/case/unbanuser"
+	"starterkit/internal/cronjobs"
 	"starterkit/internal/db"
 	"starterkit/internal/graph"
 	"starterkit/internal/logger"
@@ -43,6 +45,9 @@ var _ graph.Env = &EnvMock{}
 //			},
 //			CreateMCPKeyFunc: func(ctx context.Context, input createmcpkey.Input) (createmcpkey.Payload, error) {
 //				panic("mock out the CreateMCPKey method")
+//			},
+//			CronScheduleFunc: func() []cronjobs.Scheduled {
+//				panic("mock out the CronSchedule method")
 //			},
 //			CurrentAdminFunc: func(ctx context.Context) (int64, error) {
 //				panic("mock out the CurrentAdmin method")
@@ -79,6 +84,9 @@ var _ graph.Env = &EnvMock{}
 //			},
 //			ListAuditLogFunc: func(ctx context.Context, input listauditlog.Input) (*listauditlog.Result, error) {
 //				panic("mock out the ListAuditLog method")
+//			},
+//			ListJobQueueFunc: func(ctx context.Context, first *int64) (*listjobqueue.Result, error) {
+//				panic("mock out the ListJobQueue method")
 //			},
 //			ListMCPKeysFunc: func(ctx context.Context, input listmcpkeys.Input) (*listmcpkeys.Result, error) {
 //				panic("mock out the ListMCPKeys method")
@@ -132,6 +140,9 @@ type EnvMock struct {
 	// CreateMCPKeyFunc mocks the CreateMCPKey method.
 	CreateMCPKeyFunc func(ctx context.Context, input createmcpkey.Input) (createmcpkey.Payload, error)
 
+	// CronScheduleFunc mocks the CronSchedule method.
+	CronScheduleFunc func() []cronjobs.Scheduled
+
 	// CurrentAdminFunc mocks the CurrentAdmin method.
 	CurrentAdminFunc func(ctx context.Context) (int64, error)
 
@@ -167,6 +178,9 @@ type EnvMock struct {
 
 	// ListAuditLogFunc mocks the ListAuditLog method.
 	ListAuditLogFunc func(ctx context.Context, input listauditlog.Input) (*listauditlog.Result, error)
+
+	// ListJobQueueFunc mocks the ListJobQueue method.
+	ListJobQueueFunc func(ctx context.Context, first *int64) (*listjobqueue.Result, error)
 
 	// ListMCPKeysFunc mocks the ListMCPKeys method.
 	ListMCPKeysFunc func(ctx context.Context, input listmcpkeys.Input) (*listmcpkeys.Result, error)
@@ -222,6 +236,9 @@ type EnvMock struct {
 			Ctx context.Context
 			// Input is the input argument value.
 			Input createmcpkey.Input
+		}
+		// CronSchedule holds details about calls to the CronSchedule method.
+		CronSchedule []struct {
 		}
 		// CurrentAdmin holds details about calls to the CurrentAdmin method.
 		CurrentAdmin []struct {
@@ -292,6 +309,13 @@ type EnvMock struct {
 			Ctx context.Context
 			// Input is the input argument value.
 			Input listauditlog.Input
+		}
+		// ListJobQueue holds details about calls to the ListJobQueue method.
+		ListJobQueue []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// First is the first argument value.
+			First *int64
 		}
 		// ListMCPKeys holds details about calls to the ListMCPKeys method.
 		ListMCPKeys []struct {
@@ -367,6 +391,7 @@ type EnvMock struct {
 	lockBanUser                    sync.RWMutex
 	lockBuild                      sync.RWMutex
 	lockCreateMCPKey               sync.RWMutex
+	lockCronSchedule               sync.RWMutex
 	lockCurrentAdmin               sync.RWMutex
 	lockCurrentUser                sync.RWMutex
 	lockCurrentUserID              sync.RWMutex
@@ -379,6 +404,7 @@ type EnvMock struct {
 	lockDeleteMCPKey               sync.RWMutex
 	lockListAdmins                 sync.RWMutex
 	lockListAuditLog               sync.RWMutex
+	lockListJobQueue               sync.RWMutex
 	lockListMCPKeys                sync.RWMutex
 	lockListUsers                  sync.RWMutex
 	lockLogger                     sync.RWMutex
@@ -489,6 +515,33 @@ func (mock *EnvMock) CreateMCPKeyCalls() []struct {
 	mock.lockCreateMCPKey.RLock()
 	calls = mock.calls.CreateMCPKey
 	mock.lockCreateMCPKey.RUnlock()
+	return calls
+}
+
+// CronSchedule calls CronScheduleFunc.
+func (mock *EnvMock) CronSchedule() []cronjobs.Scheduled {
+	if mock.CronScheduleFunc == nil {
+		panic("EnvMock.CronScheduleFunc: method is nil but Env.CronSchedule was just called")
+	}
+	callInfo := struct {
+	}{}
+	mock.lockCronSchedule.Lock()
+	mock.calls.CronSchedule = append(mock.calls.CronSchedule, callInfo)
+	mock.lockCronSchedule.Unlock()
+	return mock.CronScheduleFunc()
+}
+
+// CronScheduleCalls gets all the calls that were made to CronSchedule.
+// Check the length with:
+//
+//	len(mockedEnv.CronScheduleCalls())
+func (mock *EnvMock) CronScheduleCalls() []struct {
+} {
+	var calls []struct {
+	}
+	mock.lockCronSchedule.RLock()
+	calls = mock.calls.CronSchedule
+	mock.lockCronSchedule.RUnlock()
 	return calls
 }
 
@@ -893,6 +946,42 @@ func (mock *EnvMock) ListAuditLogCalls() []struct {
 	mock.lockListAuditLog.RLock()
 	calls = mock.calls.ListAuditLog
 	mock.lockListAuditLog.RUnlock()
+	return calls
+}
+
+// ListJobQueue calls ListJobQueueFunc.
+func (mock *EnvMock) ListJobQueue(ctx context.Context, first *int64) (*listjobqueue.Result, error) {
+	if mock.ListJobQueueFunc == nil {
+		panic("EnvMock.ListJobQueueFunc: method is nil but Env.ListJobQueue was just called")
+	}
+	callInfo := struct {
+		Ctx   context.Context
+		First *int64
+	}{
+		Ctx:   ctx,
+		First: first,
+	}
+	mock.lockListJobQueue.Lock()
+	mock.calls.ListJobQueue = append(mock.calls.ListJobQueue, callInfo)
+	mock.lockListJobQueue.Unlock()
+	return mock.ListJobQueueFunc(ctx, first)
+}
+
+// ListJobQueueCalls gets all the calls that were made to ListJobQueue.
+// Check the length with:
+//
+//	len(mockedEnv.ListJobQueueCalls())
+func (mock *EnvMock) ListJobQueueCalls() []struct {
+	Ctx   context.Context
+	First *int64
+} {
+	var calls []struct {
+		Ctx   context.Context
+		First *int64
+	}
+	mock.lockListJobQueue.RLock()
+	calls = mock.calls.ListJobQueue
+	mock.lockListJobQueue.RUnlock()
 	return calls
 }
 

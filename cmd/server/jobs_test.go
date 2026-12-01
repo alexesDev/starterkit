@@ -10,8 +10,11 @@ import (
 	"maragu.dev/goqite"
 	goqitejobs "maragu.dev/goqite/jobs"
 
+	"starterkit/internal/appconfig"
 	"starterkit/internal/audit"
+	"starterkit/internal/graph/model"
 	"starterkit/internal/logger"
+	"starterkit/internal/page"
 )
 
 func enqueueNamed(t *testing.T, a *app, name string) {
@@ -137,4 +140,29 @@ func TestAFailedJobIsLoggedAsAWarning(t *testing.T) {
 	jobs.Info("Error running job", "name", jobPurgeAuditLog, "error", errors.New("disk full"))
 
 	require.Equal(t, []string{"Error running job"}, log.warned)
+}
+
+func TestTheQueueListShowsAWaitingAndAReceivedJobByName(t *testing.T) {
+	a := newTestApp(t)
+	a.config = &appconfig.Config{Page: page.DefaultLimits()}
+
+	enqueueNamed(t, a, jobPurgeAuditLog)
+
+	received, err := a.queue.Receive(t.Context())
+	require.NoError(t, err)
+	require.NotNil(t, received)
+
+	enqueueNamed(t, a, jobBackupDatabase)
+
+	listed, err := a.ListJobQueue(t.Context(), nil)
+	require.NoError(t, err)
+	require.Equal(t, int64(2), listed.TotalCount)
+
+	states := map[string]model.QueuedJobState{}
+	for _, node := range listed.Nodes {
+		states[*node.Name] = node.State
+	}
+
+	require.Equal(t, model.QueuedJobStateReceived, states[jobPurgeAuditLog])
+	require.Equal(t, model.QueuedJobStateWaiting, states[jobBackupDatabase])
 }

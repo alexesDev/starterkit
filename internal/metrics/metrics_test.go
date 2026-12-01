@@ -126,3 +126,15 @@ func TestRunReturnsWhenItsContextEnds(t *testing.T) {
 	cancel()
 	require.ErrorIs(t, <-done, context.Canceled)
 }
+
+func TestACronRunCountsAFailureAndStampsASuccess(t *testing.T) {
+	m := metrics.New(&EnvMock{}, metrics.DefaultConfig())
+
+	m.MetricsRecordCronRun(t.Context(), "backup-database", errors.New("queue is locked"))
+	m.MetricsRecordCronRun(t.Context(), "purge-audit-log", nil)
+
+	body := scrape(t, m)
+	require.Contains(t, body, `starterkit_cron_failures_total{job="backup-database"} 1`)
+	require.Contains(t, body, `starterkit_cron_last_success_timestamp_seconds{job="purge-audit-log"}`)
+	require.NotContains(t, body, `starterkit_cron_last_success_timestamp_seconds{job="backup-database"}`)
+}

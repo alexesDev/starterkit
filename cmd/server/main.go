@@ -216,16 +216,15 @@ func newApp(ctx context.Context, config *appconfig.Config, log logger.Logger) (*
 
 	a := &app{
 		appState: &appState{
-			config:     config,
-			build:      build,
-			log:        log,
-			conns:      conns,
-			baseWrite:  writeQueries,
-			gate:       gate,
-			queue:      queue,
-			jobNames:   map[string]struct{}{},
-			jobRunner:  goqitejobs.NewRunner(runnerOpts),
-			cronRunner: cronjobs.New(ctx, log),
+			config:    config,
+			build:     build,
+			log:       log,
+			conns:     conns,
+			baseWrite: writeQueries,
+			gate:      gate,
+			queue:     queue,
+			jobNames:  map[string]struct{}{},
+			jobRunner: goqitejobs.NewRunner(runnerOpts),
 		},
 		Queries:      queries,
 		WriteQueries: writeQueries,
@@ -233,6 +232,7 @@ func newApp(ctx context.Context, config *appconfig.Config, log logger.Logger) (*
 
 	a.ready.Store(true)
 	a.Metrics = metrics.New(a, config.Metrics)
+	a.cronRunner = cronjobs.New(ctx, a)
 	a.Notifier = notifier.New(a, config.Notifier)
 	a.Backup = backup.New(conns.Snapshot, config.Backup)
 	a.Executor = graph.NewExecutor(a, graph.Introspection(config.DevMode))

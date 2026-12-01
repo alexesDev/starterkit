@@ -24,6 +24,7 @@ assets/ui/
     catalog/    the list
     show/       one user, with the ban and admin controls
   auditlog/     the audit log with keyset paging
+  system/       $starterkit_system — a nested catalog: cron jobs and the job queue
 ```
 
 A $mol component is a directory holding a file triple:

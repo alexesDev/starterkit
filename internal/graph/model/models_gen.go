@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"starterkit/internal/db"
+	"starterkit/internal/dbtime"
 	"starterkit/internal/page"
 	"strconv"
 )
@@ -107,6 +108,11 @@ type FieldMessage struct {
 	Value string `json:"value"`
 }
 
+type JobQueue struct {
+	TotalCount int64       `json:"totalCount"`
+	Nodes      []QueuedJob `json:"nodes"`
+}
+
 type MCPKeysConnection struct {
 	TotalCount int64                 `json:"totalCount"`
 	Nodes      []db.DBListMCPKeysRow `json:"nodes"`
@@ -127,6 +133,16 @@ type Mutation struct {
 }
 
 type Query struct {
+}
+
+type QueuedJob struct {
+	ID          string         `json:"id"`
+	Name        *string        `json:"name,omitempty"`
+	State       QueuedJobState `json:"state"`
+	Attempts    int64          `json:"attempts"`
+	MaxAttempts int64          `json:"maxAttempts"`
+	EnqueuedAt  *dbtime.Stamp  `json:"enqueuedAt"`
+	UpdatedAt   *dbtime.Stamp  `json:"updatedAt"`
 }
 
 type RemoveAdminInput struct {
@@ -167,6 +183,67 @@ type UsersConnection struct {
 	TotalCount int64               `json:"totalCount"`
 	Nodes      []db.DBListUsersRow `json:"nodes"`
 	PageInfo   *page.Info          `json:"pageInfo"`
+}
+
+type QueuedJobState string
+
+const (
+	QueuedJobStateWaiting   QueuedJobState = "WAITING"
+	QueuedJobStateReceived  QueuedJobState = "RECEIVED"
+	QueuedJobStateRetryDue  QueuedJobState = "RETRY_DUE"
+	QueuedJobStateExhausted QueuedJobState = "EXHAUSTED"
+	QueuedJobStateSetAside  QueuedJobState = "SET_ASIDE"
+)
+
+var AllQueuedJobState = []QueuedJobState{
+	QueuedJobStateWaiting,
+	QueuedJobStateReceived,
+	QueuedJobStateRetryDue,
+	QueuedJobStateExhausted,
+	QueuedJobStateSetAside,
+}
+
+func (e QueuedJobState) IsValid() bool {
+	switch e {
+	case QueuedJobStateWaiting, QueuedJobStateReceived, QueuedJobStateRetryDue, QueuedJobStateExhausted, QueuedJobStateSetAside:
+		return true
+	}
+	return false
+}
+
+func (e QueuedJobState) String() string {
+	return string(e)
+}
+
+func (e *QueuedJobState) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = QueuedJobState(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid QueuedJobState", str)
+	}
+	return nil
+}
+
+func (e QueuedJobState) MarshalGQL(w io.Writer) {
+	fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *QueuedJobState) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e QueuedJobState) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
 }
 
 type ViewerRole string

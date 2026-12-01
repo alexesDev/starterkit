@@ -30,3 +30,5 @@ $starterkit_app $starterkit_catalog
 			close_icon <= Spread_close
 		auditlog <= Auditlog $starterkit_auditlog
 			close_icon <= Spread_close
+		system <= System $starterkit_system
+			close_icon <= Spread_close

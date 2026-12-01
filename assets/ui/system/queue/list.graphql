@@ -1,0 +1,20 @@
+query {
+	admin {
+		jobQueue {
+			totalCount
+			nodes {
+				id
+				name
+				state
+				attempts
+				maxAttempts
+				enqueuedAt {
+					formatted(layout: "2006-01-02 15:04:05")
+				}
+				updatedAt {
+					formatted(layout: "2006-01-02 15:04:05")
+				}
+			}
+		}
+	}
+}

@@ -50,6 +50,17 @@ func (q *Queries) DBCountExhaustedJobs(ctx context.Context, arg DBCountExhausted
 	return count, err
 }
 
+const dBCountJobMessages = `-- name: DBCountJobMessages :one
+select count(*) from goqite
+`
+
+func (q *Queries) DBCountJobMessages(ctx context.Context) (int64, error) {
+	row := q.db.QueryRowContext(ctx, dBCountJobMessages)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const dBCountMCPKeys = `-- name: DBCountMCPKeys :one
 select count(*) from mcp_keys
 `
@@ -365,6 +376,54 @@ func (q *Queries) DBListAuditLog(ctx context.Context, arg DBListAuditLogParams) 
 			&i.Detail,
 			&i.Ip,
 			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const dBListJobMessages = `-- name: DBListJobMessages :many
+select id, queue, body, created, updated, timeout, received
+  from goqite
+ order by created desc
+ limit ?
+`
+
+type DBListJobMessagesRow struct {
+	ID       string `json:"id"`
+	Queue    string `json:"queue"`
+	Body     []byte `json:"body"`
+	Created  string `json:"created"`
+	Updated  string `json:"updated"`
+	Timeout  string `json:"timeout"`
+	Received int64  `json:"received"`
+}
+
+func (q *Queries) DBListJobMessages(ctx context.Context, limit int64) ([]DBListJobMessagesRow, error) {
+	rows, err := q.db.QueryContext(ctx, dBListJobMessages, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []DBListJobMessagesRow
+	for rows.Next() {
+		var i DBListJobMessagesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Queue,
+			&i.Body,
+			&i.Created,
+			&i.Updated,
+			&i.Timeout,
+			&i.Received,
 		); err != nil {
 			return nil, err
 		}

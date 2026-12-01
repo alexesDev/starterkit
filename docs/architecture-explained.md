@@ -516,12 +516,14 @@ in `Metrics.Update`, not a counter.
 
 ### A configuration value
 
-1. A field on `appconfig.Config` (`internal/appconfig/config.go`), registered
-   in `Get` as a flag whose default reads a `STARTERKIT_*` variable. Give it a
+1. A field on the `Config` of the package that reads it, in that package's
+   `config.go` (`internal/notifier/config.go`), registered in its `Register`
+   as a flag whose variable is `STARTERKIT_*`. A setting of the server itself
+   goes on `appconfig.Config` (`internal/appconfig/config.go`). Give it a
    named type when a bare string would need explaining, like
    `notifier.Address`.
-2. A check in `Config.validate` if a value can be wrong in a way boot should
-   refuse.
+2. A line in that `Config`'s `Check` if a value can be wrong in a way boot
+   should refuse.
 3. An accessor method on `app` (`app.go`, like `AuditRetention`), declared on
    the `Env` of the case that reads it.
 4. A line in `.env.example`.
@@ -529,7 +531,7 @@ in `Metrics.Update`, not a counter.
 ### An external service client
 
 1. `internal/<service>/`: its own `Env`, a constructor taking it, typed
-   parameters.
+   parameters, and its `Config` in `config.go`.
 2. Embed it in `appState` and assign it in `newApp` after `a` exists, as
    `notifier.New(a, …)` is (`cmd/server/main.go`, `newApp`).
 3. Cases declare the promoted methods they call on their own `Env`.

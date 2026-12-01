@@ -8,9 +8,10 @@ the package that declares it.
 ## Where a setting lives
 
 A service package owns its `Config` type, its defaults, the names of its
-settings and the checks on them:
+settings and the checks on them, all in the package's `config.go`:
 
 ```go
+// internal/metrics/config.go
 func (c *Config) Register(r *confread.Reader) {
 	*c = DefaultConfig()
 

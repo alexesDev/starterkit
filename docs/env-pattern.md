@@ -79,9 +79,9 @@ An external service client — a mailer, an object store, a third-party API —
 lives in `internal/<service>` and owns four things:
 
 - **its own narrow `Env`**: what it needs from the rest of the system;
-- **its own `Config`**, with `DefaultConfig()`, `Register(r *confread.Reader)`
-  and `Check(r)`: its settings, their defaults, their flag and variable names
-  and the checks on them ([config.md](config.md));
+- **its own `Config`** in `config.go`, with `DefaultConfig()`,
+  `Register(r *confread.Reader)` and `Check(r)`: its settings, their defaults,
+  their flag and variable names and the checks on them ([config.md](config.md));
 - **a constructor `New(env Env, config Config)`**;
 - **the methods a case calls**, promoted onto `app` by embedding.
 
@@ -98,6 +98,13 @@ type Env interface {
 	MetricsIncreaseNotification(ctx context.Context, kind string)
 }
 
+func New(env Env, config Config) *Notifier
+
+func (n *Notifier) NotifyUserBanned(ctx context.Context, key IdempotencyKey, to Address, reason string) error
+```
+
+```go
+// internal/notifier/config.go
 type Config struct {
 	From   Address
 	Origin Origin
@@ -122,10 +129,6 @@ func (c *Config) Register(r *confread.Reader) {
 func (c *Config) Check(r *confread.Reader) {
 	r.Require("notifier-from", c.From != "", "is empty")
 }
-
-func New(env Env, config Config) *Notifier
-
-func (n *Notifier) NotifyUserBanned(ctx context.Context, key IdempotencyKey, to Address, reason string) error
 ```
 
 `appconfig` registers and checks it next to every other service, and fills the
